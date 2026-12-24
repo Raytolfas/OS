@@ -492,11 +492,11 @@ sudo rm -rf "${BUILD_DIR}/usr/share/wallpapers/Fluent"* 2>/dev/null || true
 sudo rm -rf "${BUILD_DIR}/usr/share/wallpapers/Next"* 2>/dev/null || true
 sudo mkdir -p "${BUILD_DIR}/usr/share/wallpapers/Raytolfas/contents/images"
 
-if [ -f "${REPO_ROOT}/assets/basic-background.png" ]; then
-    sudo cp -f "${REPO_ROOT}/assets/basic-background.png" "${BUILD_DIR}/usr/share/wallpapers/Raytolfas/contents/images/1920x1080.png"
-    sudo cp -f "${REPO_ROOT}/assets/basic-background.png" "${BUILD_DIR}/usr/share/wallpapers/Raytolfas/wallpaper.png"
+if [ -f "${REPO_ROOT}/assets/wallpaper.png" ]; then
+    sudo cp -f "${REPO_ROOT}/assets/wallpaper.png" "${BUILD_DIR}/usr/share/wallpapers/Raytolfas/contents/images/1920x1080.png"
+    sudo cp -f "${REPO_ROOT}/assets/wallpaper.png" "${BUILD_DIR}/usr/share/wallpapers/Raytolfas/wallpaper.png"
     sudo mkdir -p "${BUILD_DIR}/usr/share/sddm/themes/Fluent"
-    sudo cp -f "${REPO_ROOT}/assets/basic-background.png" "${BUILD_DIR}/usr/share/sddm/themes/Fluent/background.png"
+    sudo cp -f "${REPO_ROOT}/assets/wallpaper.png" "${BUILD_DIR}/usr/share/sddm/themes/Fluent/background.png"
 
     cat << 'METADATA' | sudo tee "${BUILD_DIR}/usr/share/wallpapers/Raytolfas/metadata.desktop" > /dev/null
 [Desktop Entry]
@@ -934,8 +934,8 @@ if [ -f "${LOGO_WHITE_PNG}" ]; then
     sudo cp -f "${LOGO_WHITE_PNG}" "${CALAMARES_BRANDING_DIR}/logo-white.png"
 fi
 
-if [ -f "${REPO_ROOT}/assets/basic-background.png" ]; then
-    sudo cp -f "${REPO_ROOT}/assets/basic-background.png" "${CALAMARES_BRANDING_DIR}/welcome.png"
+if [ -f "${REPO_ROOT}/assets/wallpaper.png" ]; then
+    sudo cp -f "${REPO_ROOT}/assets/wallpaper.png" "${CALAMARES_BRANDING_DIR}/welcome.png"
 fi
 
 cat << 'SHOWQML' | sudo tee "${CALAMARES_BRANDING_DIR}/show.qml" > /dev/null

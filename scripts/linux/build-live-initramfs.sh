@@ -75,11 +75,8 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t tmpfs -o mode=0755 tmpfs /run
 
-echo "================================================"
-echo "    Starting Raytolfas OS (CachyOS Kernel)      "
-echo "================================================"
-
-echo 1 > /proc/sys/kernel/printk 2>/dev/null || true
+echo 0 > /proc/sys/kernel/printk 2>/dev/null || true
+printf '\033[?25l\033[2J\033[H' > /dev/tty0 2>/dev/null || true
 
 for mod in \
     loop \
@@ -128,11 +125,9 @@ for attempt in $(seq 1 15); do
             mkdir -p /mnt/live_media
             if mount -o ro "$dev" /mnt/live_media 2>/dev/null; then
                 if [ -f "/mnt/live_media/live/filesystem.squashfs" ]; then
-                    echo "[live-init] Found Raytolfas OS media on $dev"
                     SQUASHFS_FOUND="/mnt/live_media/live/filesystem.squashfs"
                     break 2
                 elif [ -f "/mnt/live_media/boot/filesystem.squashfs" ]; then
-                    echo "[live-init] Found Raytolfas OS media on $dev"
                     SQUASHFS_FOUND="/mnt/live_media/boot/filesystem.squashfs"
                     break 2
                 fi
@@ -143,9 +138,8 @@ for attempt in $(seq 1 15); do
     sleep 1
 done
 
-echo 4 > /proc/sys/kernel/printk 2>/dev/null || true
-
 if [ -z "$SQUASHFS_FOUND" ]; then
+    echo 4 > /proc/sys/kernel/printk 2>/dev/null || true
     echo "[live-init] ERROR: Could not locate filesystem.squashfs!"
     echo "[live-init] Dropping to emergency shell..."
     exec /bin/sh
@@ -168,7 +162,6 @@ mount --move /dev /rootfs/dev
 mount --move /proc /rootfs/proc
 mount --move /sys /rootfs/sys
 
-echo "[live-init] Handing over to Raytolfas OS systemd init..."
 exec switch_root /rootfs /sbin/init
 EOF
 

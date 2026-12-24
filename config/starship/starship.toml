@@ -1,19 +1,20 @@
 add_newline = false
 
-format = """
-$directory\
-$git_branch\
-$git_status\
-$rust\
-$python\
-$nodejs\
-$c\
-$cmd_duration\
-$line_break\
-$character"""
+format = "$username$hostname$directory$git_branch$git_status$cmd_duration$character"
+
+[username]
+show_always = true
+style_user = "bold #A250FF"
+style_root = "bold #ef4444"
+format = "[$user]($style)"
+
+[hostname]
+ssh_only = false
+style = "bold #A250FF"
+format = "[@$hostname]($style) "
 
 [character]
-success_symbol = "[❯](bold #00f5ff)"
+success_symbol = "[❯](bold #A250FF)"
 error_symbol = "[❯](bold #ef4444)"
 
 [directory]
@@ -35,23 +36,3 @@ format = "([$all_status$ahead_behind]($style) )"
 min_time = 2_000
 style = "bold #fbbf24"
 format = "took [$duration]($style) "
-
-[rust]
-symbol = "🦀 "
-style = "bold #f97316"
-format = "[$symbol($version )]($style)"
-
-[python]
-symbol = "🐍 "
-style = "bold #38bdf8"
-format = "[$symbol($version )]($style)"
-
-[nodejs]
-symbol = "⬢ "
-style = "bold #10b981"
-format = "[$symbol($version )]($style)"
-
-[c]
-symbol = "🅒 "
-style = "bold #60a5fa"
-format = "[$symbol($version )]($style)"

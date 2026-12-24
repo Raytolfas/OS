@@ -89,6 +89,14 @@ ApplicationWindow {
                 }
                 NavButton { text: "Performance"; active: stackLayout.currentIndex === 6; onClicked: stackLayout.currentIndex = 6 }
                 NavButton { text: "Appearance"; active: stackLayout.currentIndex === 7; onClicked: stackLayout.currentIndex = 7 }
+                NavButton {
+                    text: "Drivers & GPU"
+                    active: stackLayout.currentIndex === 8
+                    onClicked: {
+                        stackLayout.currentIndex = 8
+                        backend.refresh_gpu_info()
+                    }
+                }
             }
         }
 
@@ -372,6 +380,13 @@ ApplicationWindow {
                             btnText: backend.proton_updating ? "..." : "Update"
                             onTriggered: backend.update_proton_ge()
                         }
+
+                        RowCard {
+                            title: "Hyprland"
+                            sub: backend.hyprland_status
+                            btnText: "Install"
+                            onTriggered: backend.install_hyprland()
+                        }
                     }
                 }
             }
@@ -615,6 +630,25 @@ ApplicationWindow {
                             btnText: "Run"
                             onTriggered: backend.run_benchmark()
                         }
+
+                        SettingBar {
+                            label: "DNS Provider"
+                            Row {
+                                spacing: 6
+                                ActionButton { text: "Auto"; btnWidth: 58; primary: backend.dns_mode === "auto"; onClicked: backend.set_dns_mode("auto") }
+                                ActionButton { text: "Cloudflare"; btnWidth: 78; primary: backend.dns_mode === "cloudflare"; onClicked: backend.set_dns_mode("cloudflare") }
+                                ActionButton { text: "AdGuard"; btnWidth: 70; primary: backend.dns_mode === "adguard"; onClicked: backend.set_dns_mode("adguard") }
+                                ActionButton { text: "Google"; btnWidth: 64; primary: backend.dns_mode === "google"; onClicked: backend.set_dns_mode("google") }
+                            }
+                        }
+
+                        RowCard {
+                            title: "System Diagnostics"
+                            sub: backend.diag_status
+                            btnText: backend.diag_busy ? "..." : "Export"
+                            primary: true
+                            onTriggered: backend.run_diagnostics()
+                        }
                     }
                 }
             }
@@ -648,7 +682,7 @@ ApplicationWindow {
                             Row {
                                 spacing: 8
                                 Repeater {
-                                    model: ["#0078D4", "#38bdf8", "#8b5cf6", "#ec4899", "#10b981", "#f59e0b", "#ef4444", "#6366f1"]
+                                    model: ["#A250FF", "#0078D4", "#38bdf8", "#8b5cf6", "#ec4899", "#10b981", "#f59e0b", "#ef4444"]
                                     Rectangle {
                                         width: 18
                                         height: 18
@@ -725,6 +759,73 @@ ApplicationWindow {
                                 ActionButton { text: "Slow"; btnWidth: 56; primary: backend.anim_speed === "relaxed"; onClicked: backend.set_anim_speed("relaxed") }
                             }
                         }
+                        SettingBar {
+                            label: "Startup Sound"
+                            Row {
+                                spacing: 8
+                                Slider {
+                                    width: 110
+                                    height: 26
+                                    from: 0
+                                    to: 100
+                                    stepSize: 5
+                                    value: backend.login_sound_volume
+                                    enabled: backend.login_sound_enabled
+                                    onMoved: backend.set_login_sound_volume(Math.round(value))
+                                }
+                                Text {
+                                    width: 34
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: backend.login_sound_volume + "%"
+                                    color: "#cbd5e1"
+                                    font.pixelSize: 11
+                                    font.family: "Noto Sans"
+                                }
+                                ActionButton {
+                                    text: backend.login_sound_enabled ? "On" : "Off"
+                                    btnWidth: 48
+                                    primary: backend.login_sound_enabled
+                                    onClicked: backend.toggle_login_sound()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Item {
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 12
+
+                    SectionHeader { title: "Drivers & GPU" }
+
+                    Rectangle {
+                        width: parent.width
+                        height: gpuCol.implicitHeight + 28
+                        color: "#11151d"
+                        radius: 8
+                        border.color: "#1c2331"
+
+                        Column {
+                            id: gpuCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 10
+
+                            InfoRow { label: "Graphics"; val: backend.gpu_name }
+                            InfoRow { label: "Driver"; val: backend.gpu_driver }
+                            InfoRow { label: "Vulkan"; val: backend.vulkan_status }
+                            InfoRow { label: "VA-API"; val: backend.vaapi_status }
+                        }
+                    }
+
+                    RowCard {
+                        title: "NVIDIA Driver"
+                        sub: backend.driver_status
+                        btnText: backend.driver_busy ? "..." : "Install"
+                        onTriggered: backend.install_nvidia_driver()
                     }
                 }
             }

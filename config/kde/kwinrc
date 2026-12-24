@@ -26,7 +26,7 @@ slidingpopupsEnabled=true
 ButtonsOnLeft=
 ButtonsOnRight=IAX
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__Fluent-round-dark
+theme=__aurorae__svg__Fluent-round-dark-normal
 
 [Wayland]
 AllowTearing=true

@@ -5,20 +5,19 @@ ROOTFS="/var/lib/raytolfas/plasma-rootfs"
 
 echo "[sync] Updating os-release and KDE Info Center branding..."
 cat << 'EOF' > "${ROOTFS}/etc/os-release"
-NAME="Raytolfas OS"
-PRETTY_NAME="Raytolfas OS D1 (v26.11.0)"
+NAME="Raytolfas OS D1"
+PRETTY_NAME="Raytolfas OS D1 (v26.12.0)"
 ID=raytolfas
 ID_LIKE="ubuntu debian"
-VERSION="v26.11.0"
-VERSION_ID="26.11.0"
-VERSION_CODENAME="noble"
+VERSION="v26.12.0"
+VERSION_ID="26.12.0"
 HOME_URL="https://os.raytolfas.com"
 LOGO=raytolfas-logo
 EOF
 cp -f "${ROOTFS}/etc/os-release" "${ROOTFS}/usr/lib/os-release" 2>/dev/null || true
 
-echo 'Raytolfas OS D1 (v26.11.0) \n \l' > "${ROOTFS}/etc/issue"
-echo 'Raytolfas OS D1 (v26.11.0)' > "${ROOTFS}/etc/issue.net"
+echo 'Raytolfas OS D1 (v26.12.0) \n \l' > "${ROOTFS}/etc/issue"
+echo 'Raytolfas OS D1 (v26.12.0)' > "${ROOTFS}/etc/issue.net"
 
 mkdir -p "${ROOTFS}/etc/xdg"
 cat << 'EOF' > "${ROOTFS}/etc/xdg/kcm-about-distrorc"
@@ -33,8 +32,8 @@ sed -i "s/raytolfas-pc/d1-pc/g" "${ROOTFS}/etc/hosts" 2>/dev/null || true
 
 echo "[sync] Updating Calamares branding..."
 if [ -f "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc" ]; then
-    sed -i "s/v26.09.0/v26.11.0/g; s/v26.10.0/v26.11.0/g; s/v26.10.1/v26.11.0/g; s/v26.10.2/v26.11.0/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
-    sed -i "s/D1 Alpha/v26.11.0/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
+    sed -i "s/v26.09.0/v26.12.0/g; s/v26.10.0/v26.12.0/g; s/v26.10.1/v26.12.0/g; s/v26.10.2/v26.12.0/g; s/v26.11.0/v26.12.0/g; s/v26.11.1/v26.12.0/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
+    sed -i "s/D1 Alpha/v26.12.0/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
     sed -i "s/Raytolfas OS D1 Alpha/Raytolfas OS D1/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
     sed -i "s|https://raytolfas.com|https://os.raytolfas.com|g; s|https://raytolfas.org|https://os.raytolfas.com|g; s|https://os.raytolfas.cc|https://os.raytolfas.com|g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
     cat << 'SHOWQML' > "${ROOTFS}/etc/calamares/branding/raytolfas/show.qml"
@@ -63,23 +62,99 @@ exec sudo -E /usr/bin/calamares -d "$@"
 CALWRAP
 chmod 0755 "${ROOTFS}/usr/local/bin/raytolfas-install"
 
-if [ -f "${ROOTFS}/usr/local/bin/raytolfas-login-sound" ]; then
+if [ -f "${ROOTFS}/usr/share/sounds/raytolfas/login.ogg" ] || [ -f assets/sound.ogg ]; then
+    mkdir -p "${ROOTFS}/usr/share/sounds/raytolfas" "${ROOTFS}/etc/systemd/user/plasma-workspace.target.wants"
+    [ -f assets/sound.ogg ] && cp -f assets/sound.ogg "${ROOTFS}/usr/share/sounds/raytolfas/login.ogg"
     cat << 'SNDSCRIPT' > "${ROOTFS}/usr/local/bin/raytolfas-login-sound"
 #!/usr/bin/env bash
-sleep 1.5
-amixer set Master unmute 50% 2>/dev/null || true
-amixer set Speaker unmute 50% 2>/dev/null || true
-amixer set Headphone unmute 50% 2>/dev/null || true
-wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null || true
-wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.50 2>/dev/null || true
+ENABLED=true
+VOLUME=35
+CFG="${HOME}/.config/raytolfas-login-sound.conf"
+if [ -f "$CFG" ]; then
+    . "$CFG"
+fi
+[ "$ENABLED" = "true" ] || exit 0
+[ "${VOLUME:-0}" -gt 0 ] || exit 0
+
+for i in $(seq 1 120); do
+    if pgrep -x plasmashell >/dev/null 2>&1 && ! pgrep -x ksplashqml >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.25
+done
+sleep 3
+
+for i in $(seq 1 60); do
+    if command -v pactl >/dev/null 2>&1; then
+        SINK="$(pactl get-default-sink 2>/dev/null || true)"
+        if [ -n "$SINK" ] && [ "$SINK" != "auto_null" ]; then
+            break
+        fi
+    fi
+    sleep 0.1
+done
 
 if [ -f /usr/share/sounds/raytolfas/login.ogg ]; then
-    pw-play /usr/share/sounds/raytolfas/login.ogg 2>/dev/null || \
-    paplay /usr/share/sounds/raytolfas/login.ogg 2>/dev/null || \
-    mpv --no-video --volume=50 /usr/share/sounds/raytolfas/login.ogg 2>/dev/null || true
+    PA_VOL=$(( VOLUME * 655 ))
+    paplay --volume="${PA_VOL}" /usr/share/sounds/raytolfas/login.ogg 2>/dev/null || \
+    mpv --no-video --ao=pulse --volume="${VOLUME}" /usr/share/sounds/raytolfas/login.ogg 2>/dev/null || true
 fi
 SNDSCRIPT
     chmod 0755 "${ROOTFS}/usr/local/bin/raytolfas-login-sound"
+    rm -f "${ROOTFS}/etc/xdg/autostart/raytolfas-login-sound.desktop" "${ROOTFS}/etc/skel/.config/autostart/raytolfas-login-sound.desktop" "${ROOTFS}/home/admin/.config/autostart/raytolfas-login-sound.desktop"
+    cat << 'SNDUNIT' > "${ROOTFS}/etc/systemd/user/raytolfas-login-sound.service"
+[Unit]
+Description=Raytolfas Login Sound
+After=pipewire.service pipewire-pulse.service wireplumber.service
+Wants=pipewire-pulse.service wireplumber.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/raytolfas-login-sound
+
+[Install]
+WantedBy=plasma-workspace.target
+SNDUNIT
+    chmod 0644 "${ROOTFS}/etc/systemd/user/raytolfas-login-sound.service"
+    ln -sf ../raytolfas-login-sound.service "${ROOTFS}/etc/systemd/user/plasma-workspace.target.wants/raytolfas-login-sound.service"
+fi
+
+if [ -f assets/wallpaper.png ]; then
+    mkdir -p "${ROOTFS}/usr/share/wallpapers/Raytolfas/contents/images" "${ROOTFS}/usr/share/sddm/themes/Fluent"
+    cp -f assets/wallpaper.png "${ROOTFS}/usr/share/wallpapers/Raytolfas/contents/images/1920x1080.png"
+    cp -f assets/wallpaper.png "${ROOTFS}/usr/share/wallpapers/Raytolfas/wallpaper.png"
+    cp -f assets/wallpaper.png "${ROOTFS}/usr/share/sddm/themes/Fluent/background.png"
+    if [ -d "${ROOTFS}/etc/calamares/branding/raytolfas" ]; then
+        cp -f assets/wallpaper.png "${ROOTFS}/etc/calamares/branding/raytolfas/welcome.png"
+    fi
+fi
+
+if [ -f assets/wallpaper-white.png ]; then
+    mkdir -p "${ROOTFS}/usr/share/wallpapers/Raytolfas"
+    cp -f assets/wallpaper-white.png "${ROOTFS}/usr/share/wallpapers/Raytolfas/wallpaper-white.png"
+fi
+
+if [ -f assets/fonts/Fruktur-Regular.ttf ]; then
+    mkdir -p "${ROOTFS}/usr/share/fonts/truetype/fruktur"
+    cp -f assets/fonts/Fruktur-Regular.ttf "${ROOTFS}/usr/share/fonts/truetype/fruktur/Fruktur-Regular.ttf"
+    chmod 0644 "${ROOTFS}/usr/share/fonts/truetype/fruktur/Fruktur-Regular.ttf"
+    chroot "${ROOTFS}" fc-cache -f 2>/dev/null || true
+fi
+
+if [ -f config/kde/lockscreen/Clock.qml ]; then
+    mkdir -p "${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
+    cp -f config/kde/lockscreen/Clock.qml "${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/Clock.qml"
+    chmod 0644 "${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/Clock.qml"
+fi
+
+if [ -f assets/look-screen-bg.png ]; then
+    mkdir -p "${ROOTFS}/usr/share/wallpapers/Raytolfas" "${ROOTFS}/etc/xdg" "${ROOTFS}/etc/skel/.config" "${ROOTFS}/home/admin/.config"
+    cp -f assets/look-screen-bg.png "${ROOTFS}/usr/share/wallpapers/Raytolfas/lockscreen.png"
+    cat << 'LOCKRC' | tee "${ROOTFS}/etc/xdg/kscreenlockerrc" "${ROOTFS}/etc/skel/.config/kscreenlockerrc" "${ROOTFS}/home/admin/.config/kscreenlockerrc" > /dev/null
+[Greeter][Wallpaper][org.kde.image][General]
+Image=/usr/share/wallpapers/Raytolfas/lockscreen.png
+LOCKRC
+    chown 1000:1000 "${ROOTFS}/home/admin/.config/kscreenlockerrc" 2>/dev/null || true
 fi
 
 if [ -d "${ROOTFS}/usr/share/wallpapers/Raytolfas" ]; then
@@ -102,16 +177,43 @@ fi
 
 echo "[sync] Updating SDDM autologin and Qt6 Breeze theme..."
 mkdir -p "${ROOTFS}/etc/sddm.conf.d"
+cat << 'EOF' > "${ROOTFS}/etc/sddm.conf.d/00-raytolfas.conf"
+[Theme]
+Current=breeze
+CursorTheme=Bibata-Modern-Classic
+
+[General]
+Session=plasma
+EOF
 cat << 'EOF' > "${ROOTFS}/etc/sddm.conf.d/autologin.conf"
 [Autologin]
 User=admin
 Session=plasma
 Relogin=false
-
-[Theme]
-Current=breeze
-CursorTheme=Bibata-Modern-Classic
 EOF
+
+rm -f "${ROOTFS}/usr/share/wayland-sessions/plasma-mobile.desktop"
+rm -rf "${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.mobileshell"
+rm -rf "${ROOTFS}/usr/share/plasma/look-and-feel/org.kde.breeze.mobile"
+
+MATERIA_CACHE="/var/cache/raytolfas/materia-kde.tar.gz"
+if [ ! -f "${MATERIA_CACHE}" ]; then
+    mkdir -p /var/cache/raytolfas
+    curl -fsSL -L "https://github.com/PapirusDevelopmentTeam/materia-kde/archive/refs/heads/master.tar.gz" -o "${MATERIA_CACHE}" || true
+fi
+if [ -f "${MATERIA_CACHE}" ]; then
+    MATERIA_TMP="$(mktemp -d)"
+    tar -xzf "${MATERIA_CACHE}" -C "${MATERIA_TMP}" 2>/dev/null || true
+    MATERIA_DIR="${MATERIA_TMP}/materia-kde-master"
+    if [ -d "${MATERIA_DIR}" ]; then
+        mkdir -p "${ROOTFS}/usr/share/aurorae/themes" "${ROOTFS}/usr/share/color-schemes" "${ROOTFS}/usr/share/plasma/desktoptheme" "${ROOTFS}/usr/share/plasma/look-and-feel"
+        cp -rf "${MATERIA_DIR}/aurorae/themes/"* "${ROOTFS}/usr/share/aurorae/themes/" 2>/dev/null || true
+        cp -rf "${MATERIA_DIR}/color-schemes/"* "${ROOTFS}/usr/share/color-schemes/" 2>/dev/null || true
+        cp -rf "${MATERIA_DIR}/plasma/desktoptheme/"* "${ROOTFS}/usr/share/plasma/desktoptheme/" 2>/dev/null || true
+        cp -rf "${MATERIA_DIR}/plasma/look-and-feel/"* "${ROOTFS}/usr/share/plasma/look-and-feel/" 2>/dev/null || true
+    fi
+    rm -rf "${MATERIA_TMP}"
+fi
 
 if [ -d "${ROOTFS}/usr/share/sddm/themes/breeze" ]; then
     cat << 'EOF' > "${ROOTFS}/usr/share/sddm/themes/breeze/theme.conf.user"
@@ -179,7 +281,10 @@ if [ -d "${FLUENT_KDE_SRC}" ]; then
 fi
 
 rm -f "${ROOTFS}/usr/share/plasma/desktoptheme/Fluent-round-dark/icons/start.svgz" \
-      "${ROOTFS}/usr/share/plasma/desktoptheme/Fluent-round-light/icons/start.svgz"
+      "${ROOTFS}/usr/share/plasma/desktoptheme/Fluent-round-light/icons/start.svgz" \
+      "${ROOTFS}/usr/share/plasma/desktoptheme/Fluent-round-dark/icons/user.svgz" \
+      "${ROOTFS}/usr/share/plasma/desktoptheme/Fluent-round-light/icons/user.svgz" \
+      "${ROOTFS}/var/cache/raytolfas-tray-icons/user-desktop.svg"
 
 python3 - "${ROOTFS}/usr/share/plasma/desktoptheme" << 'PYSCRUB'
 import sys, glob, gzip, re
@@ -204,18 +309,54 @@ for theme in ("Fluent-round-dark", "Fluent-round-light"):
                     fh.write(cleaned)
 PYSCRUB
 
-if [ -d "${FLUENT_ICON_SRC}" ] && [ ! -d "${ROOTFS}/usr/share/icons/Fluent-dark" ]; then
-    bash "${FLUENT_ICON_SRC}/install.sh" -d "${ROOTFS}/usr/share/icons"
+if [ -d "${FLUENT_ICON_SRC}" ]; then
+    git -C "${FLUENT_ICON_SRC}" pull --ff-only 2>/dev/null || true
+    bash "${FLUENT_ICON_SRC}/install.sh" -d "${ROOTFS}/usr/share/icons" >/dev/null 2>&1 || true
 fi
 
 if [ -f "${ROOTFS}/usr/share/icons/Fluent-dark/index.theme" ]; then
     sed -i 's/^Inherits=.*/Inherits=Papirus-Dark,breeze-dark,hicolor/' "${ROOTFS}/usr/share/icons/Fluent-dark/index.theme"
+    rm -rf "${ROOTFS}/usr/share/icons/Fluent-dark/"*/categories "${ROOTFS}/usr/share/icons/Fluent-dark/scalable" "${ROOTFS}/usr/share/icons/Fluent-dark/scalable@2x" "${ROOTFS}/usr/share/icons/Fluent-dark/scalable@3x" "${ROOTFS}/usr/share/icons/Fluent-dark/256" "${ROOTFS}/usr/share/icons/Fluent-dark/256@2x" "${ROOTFS}/usr/share/icons/Fluent-dark/256@3x"
+    mkdir -p "${ROOTFS}/usr/share/icons/Fluent-dark/scalable/apps"
+    for ssub in applets devices mimetypes places; do
+        if [ -d "${ROOTFS}/usr/share/icons/.Fluent-base/scalable/${ssub}" ]; then
+            ln -sf "../../.Fluent-base/scalable/${ssub}" "${ROOTFS}/usr/share/icons/Fluent-dark/scalable/${ssub}"
+        fi
+    done
+    for set_svg in preferences-system.svg systemsettings.svg org.kde.systemsettings.svg; do
+        if [ -e "${ROOTFS}/usr/share/icons/.Fluent-base/scalable/apps/${set_svg}" ]; then
+            cp -fL "${ROOTFS}/usr/share/icons/.Fluent-base/scalable/apps/${set_svg}" "${ROOTFS}/usr/share/icons/Fluent-dark/scalable/apps/${set_svg}" 2>/dev/null || true
+        fi
+    done
+    ln -sf scalable "${ROOTFS}/usr/share/icons/Fluent-dark/scalable@2x"
+    ln -sf scalable "${ROOTFS}/usr/share/icons/Fluent-dark/scalable@3x"
+    UD_SRC="${ROOTFS}/usr/share/icons/breeze-dark/actions/16/user-desktop.svg"
+    if [ -f "${UD_SRC}" ]; then
+        for ud_target in $(find -L "${ROOTFS}/usr/share/icons/Fluent-dark" "${ROOTFS}/usr/share/icons/.Fluent-dark-base" "${ROOTFS}/usr/share/icons/.Fluent-base" -name 'user-desktop*.svg' -o -name 'desktop.svg' 2>/dev/null); do
+            rm -f "${ud_target}"
+            cp -fL "${UD_SRC}" "${ud_target}" 2>/dev/null || true
+        done
+        for pdir in "${ROOTFS}/usr/share/icons/Papirus-Dark/22x22/places" "${ROOTFS}/usr/share/icons/Papirus-Dark/24x24/places" "${ROOTFS}/usr/share/icons/Papirus-Dark/32x32/places" "${ROOTFS}/usr/share/icons/Papirus-Dark/48x48/places"; do
+            if [ -d "${pdir}" ]; then
+                rm -f "${pdir}/user-desktop.svg"
+                cp -fL "${UD_SRC}" "${pdir}/user-desktop.svg" 2>/dev/null || true
+            fi
+        done
+        rm -f "${ROOTFS}/usr/share/icons/Papirus-Dark/symbolic/places/user-desktop-symbolic.svg"
+        cp -fL "${UD_SRC}" "${ROOTFS}/usr/share/icons/Papirus-Dark/symbolic/places/user-desktop-symbolic.svg" 2>/dev/null || true
+        if [ -d "${ROOTFS}/usr/share/icons/breeze-dark/actions/22" ]; then
+            rm -f "${ROOTFS}/usr/share/icons/breeze-dark/actions/22/user-desktop.svg" "${ROOTFS}/usr/share/icons/breeze-dark/actions/22/user-desktop-symbolic.svg"
+            cp -fL "${UD_SRC}" "${ROOTFS}/usr/share/icons/breeze-dark/actions/22/user-desktop.svg" 2>/dev/null || true
+            cp -fL "${UD_SRC}" "${ROOTFS}/usr/share/icons/breeze-dark/actions/22/user-desktop-symbolic.svg" 2>/dev/null || true
+        fi
+    fi
+    find -L "${ROOTFS}/usr/share/icons/Fluent-dark" "${ROOTFS}/usr/share/icons/.Fluent-dark-base" "${ROOTFS}/usr/share/icons/.Fluent-base" -name 'utilities-terminal*.svg' -delete 2>/dev/null || true
 fi
 if [ -f "${ROOTFS}/usr/share/icons/Fluent-light/index.theme" ]; then
     sed -i 's/^Inherits=.*/Inherits=Papirus-Light,breeze,hicolor/' "${ROOTFS}/usr/share/icons/Fluent-light/index.theme"
 fi
 if [ -f "${ROOTFS}/usr/share/icons/Fluent/index.theme" ]; then
-    sed -i 's/^Inherits=.*/Inherits=Papirus,breeze,hicolor/' "${ROOTFS}/usr/share/icons/Fluent/index.theme"
+    sed -i 's/^Inherits=.*/Inherits=breeze,hicolor/' "${ROOTFS}/usr/share/icons/Fluent/index.theme"
 fi
 
 for fbase in "${ROOTFS}/usr/share/icons/.Fluent-dark-base" "${ROOTFS}/usr/share/icons/.Fluent-base"; do
@@ -255,13 +396,43 @@ for fbase in "${ROOTFS}/usr/share/icons/.Fluent-dark-base" "${ROOTFS}/usr/share/
 done
 
 if [ -f assets/logo.svg ]; then
-    while IFS= read -r existing_start; do
-        [ -n "${existing_start}" ] || continue
-        rm -f "${existing_start}"
-        cp -f assets/logo.svg "${existing_start}"
-    done < <(find "${ROOTFS}/usr/share/icons" -maxdepth 5 -name 'start-here*.svg' 2>/dev/null || true)
+    for lsz in 16x16 22x22 24x24 symbolic; do
+        for ptheme in Papirus-Light Papirus-Dark; do
+            pdir="${ROOTFS}/usr/share/icons/${ptheme}/${lsz}/places"
+            if [ -L "${pdir}" ]; then
+                rm -f "${pdir}"
+                cp -aL "${ROOTFS}/usr/share/icons/Papirus/${lsz}/places" "${pdir}" 2>/dev/null || mkdir -p "${pdir}"
+            fi
+        done
+        for lname in start-here-raytolfas.svg start-here.svg start-here-kde.svg; do
+            mkdir -p "${ROOTFS}/usr/share/icons/Papirus-Light/${lsz}/places"
+            rm -f "${ROOTFS}/usr/share/icons/Papirus-Light/${lsz}/places/${lname}"
+            sed 's/fill="white"/fill="#111827"/g' assets/logo.svg > "${ROOTFS}/usr/share/icons/Papirus-Light/${lsz}/places/${lname}"
+            mkdir -p "${ROOTFS}/usr/share/icons/Papirus-Dark/${lsz}/places"
+            rm -f "${ROOTFS}/usr/share/icons/Papirus-Dark/${lsz}/places/${lname}"
+            cp -f assets/logo.svg "${ROOTFS}/usr/share/icons/Papirus-Dark/${lsz}/places/${lname}"
+        done
+    done
+
+    for bsz in 16 22 24 32 48; do
+        if [ -d "${ROOTFS}/usr/share/icons/breeze/places/${bsz}" ]; then
+            rm -f "${ROOTFS}/usr/share/icons/breeze/places/${bsz}/start-here-raytolfas.svg"
+            sed 's/fill="white"/fill="#111827"/g' assets/logo.svg > "${ROOTFS}/usr/share/icons/breeze/places/${bsz}/start-here-raytolfas.svg"
+        fi
+    done
+
+    for sh_target in $(find -L "${ROOTFS}/usr/share/icons/Fluent-dark" "${ROOTFS}/usr/share/icons/.Fluent-dark-base" "${ROOTFS}/usr/share/icons/.Fluent-base" -name 'start-here*.svg' 2>/dev/null); do
+        rm -f "${sh_target}"
+        cp -f assets/logo.svg "${sh_target}"
+    done
+    for sh_target in $(find -L "${ROOTFS}/usr/share/icons/Fluent-light" "${ROOTFS}/usr/share/icons/.Fluent-light-base" -name 'start-here*.svg' 2>/dev/null); do
+        rm -f "${sh_target}"
+        sed 's/fill="white"/fill="#111827"/g' assets/logo.svg > "${sh_target}"
+    done
 
     for dest in \
+        "${ROOTFS}/usr/share/icons/Fluent-dark/22/panel/start-here-raytolfas.svg" \
+        "${ROOTFS}/usr/share/icons/Fluent-dark/scalable/apps/start-here-raytolfas.svg" \
         "${ROOTFS}/usr/share/icons/.Fluent-base/scalable/apps/start-here-raytolfas.svg" \
         "${ROOTFS}/usr/share/icons/.Fluent-base/scalable/apps/raytolfas-logo.svg" \
         "${ROOTFS}/usr/share/icons/.Fluent-base/scalable/apps/distributor-logo.svg" \
@@ -273,16 +444,10 @@ if [ -f assets/logo.svg ]; then
         "${ROOTFS}/usr/share/icons/hicolor/scalable/apps/start-here-kde.svg" \
         "${ROOTFS}/usr/share/icons/hicolor/scalable/apps/distributor-logo.svg" \
         "${ROOTFS}/usr/share/icons/hicolor/scalable/apps/distributor-logo-raytolfas.svg" \
-        "${ROOTFS}/usr/share/icons/breeze/apps/48/start-here-kde.svg" \
         "${ROOTFS}/usr/share/icons/breeze-dark/apps/48/start-here-kde.svg" \
         "${ROOTFS}/usr/share/icons/breeze-dark/apps/48/start-here.svg" \
         "${ROOTFS}/usr/share/icons/breeze-dark/apps/48/start-here-raytolfas.svg" \
-        "${ROOTFS}/usr/share/icons/Papirus/48x48/places/start-here-kde.svg" \
-        "${ROOTFS}/usr/share/icons/Papirus/48x48/places/start-here.svg" \
-        "${ROOTFS}/usr/share/icons/Papirus/48x48/places/distributor-logo.svg" \
-        "${ROOTFS}/usr/share/icons/Papirus/48x48/places/distributor-logo-raytolfas.svg" \
         "${ROOTFS}/usr/share/icons/Papirus/48x48/apps/raytolfas-logo.svg" \
-        "${ROOTFS}/usr/share/icons/Papirus/48x48/apps/start-here-raytolfas.svg" \
         "${ROOTFS}/usr/share/pixmaps/raytolfas-logo.svg" \
         "${ROOTFS}/usr/share/pixmaps/start-here-raytolfas.svg"; do
         mkdir -p "$(dirname "${dest}")"
@@ -292,6 +457,117 @@ if [ -f assets/logo.svg ]; then
 fi
 
 rm -f "${ROOTFS}/usr/share/icons/"*/icon-theme.cache "${ROOTFS}/usr/share/icons/."*/icon-theme.cache 2>/dev/null || true
+
+python3 - "${ROOTFS}" << 'PYHYBRID'
+import os, shutil, sys
+
+rootfs = sys.argv[1]
+icons_dir = os.path.join(rootfs, "usr", "share", "icons")
+logo_path = os.path.join(os.getcwd(), "assets", "logo.svg")
+
+keep_prefixes = (
+    "battery",
+    "ac-adapter",
+    "gpm-battery",
+    "network-",
+    "nm-",
+    "audio-",
+    "microphone-",
+    "mic-",
+)
+
+panel_subdirs = [
+    "16/panel", "22/panel", "24/panel",
+    "16@2x/panel", "22@2x/panel", "24@2x/panel",
+    "16@3x/panel", "22@3x/panel", "24@3x/panel",
+    "symbolic/status", "symbolic/devices",
+]
+
+place_subdirs = ["scalable/places", "22/places", "symbolic/places"]
+
+variants = [
+    ("Raytolfas-Hybrid-Dark", "Raytolfas OS Icons Hybrid", "Fluent-dark", "Papirus-Dark,breeze-dark,hicolor", False),
+    ("Raytolfas-Hybrid-Light", "Raytolfas OS Icons Hybrid Light", "Fluent-light", "Papirus-Light,breeze,hicolor", True),
+]
+
+for dest_name, display_name, src_name, inherits, is_light in variants:
+    src_root = os.path.join(icons_dir, src_name)
+    dst_root = os.path.join(icons_dir, dest_name)
+    if os.path.exists(dst_root):
+        shutil.rmtree(dst_root)
+    os.makedirs(dst_root, exist_ok=True)
+
+    active_dirs = []
+    for sub in panel_subdirs:
+        sdir = os.path.join(src_root, sub)
+        ddir = os.path.join(dst_root, sub)
+        if not os.path.isdir(sdir):
+            continue
+        copied = False
+        for fname in os.listdir(sdir):
+            if not fname.endswith(".svg"):
+                continue
+            if not any(fname.startswith(p) for p in keep_prefixes):
+                continue
+            fpath = os.path.join(sdir, fname)
+            if os.path.exists(fpath):
+                os.makedirs(ddir, exist_ok=True)
+                shutil.copy2(fpath, os.path.join(ddir, fname), follow_symlinks=True)
+                copied = True
+        if copied:
+            active_dirs.append(sub)
+
+    if os.path.isfile(logo_path):
+        logo_svg = open(logo_path, "r", encoding="utf-8").read()
+        if is_light:
+            logo_svg = logo_svg.replace('fill="white"', 'fill="#111827"')
+        for psub in place_subdirs:
+            pdir = os.path.join(dst_root, psub)
+            os.makedirs(pdir, exist_ok=True)
+            for sname in ("start-here-raytolfas.svg", "start-here.svg", "start-here-kde.svg", "start-here-symbolic.svg", "start-here-kde-plasma.svg"):
+                with open(os.path.join(pdir, sname), "w", encoding="utf-8") as f:
+                    f.write(logo_svg)
+            active_dirs.append(psub)
+
+    dir_blocks = []
+    for d in active_dirs:
+        sz = d.split("/")[0].split("@")[0]
+        scale = "1"
+        if "@2x" in d:
+            scale = "2"
+        elif "@3x" in d:
+            scale = "3"
+        if sz == "symbolic":
+            dir_blocks.append(f"[{d}]\nContext=Status\nSize=16\nMinSize=8\nMaxSize=512\nType=Scalable\n")
+        elif sz == "scalable":
+            dir_blocks.append(f"[{d}]\nContext=Places\nSize=48\nMinSize=16\nMaxSize=512\nType=Scalable\n")
+        else:
+            ctx = "Places" if "places" in d else "Status"
+            dir_blocks.append(f"[{d}]\nContext={ctx}\nSize={sz}\nScale={scale}\nType=Fixed\n")
+
+    index_txt = (
+        f"[Icon Theme]\n"
+        f"Name={display_name}\n"
+        f"Comment=Papirus with Fluent battery, audio and network tray icons\n"
+        f"Inherits={inherits}\n"
+        f"FollowsColorScheme=true\n"
+        f"Example=folder\n"
+        f"Directories={','.join(active_dirs)}\n\n"
+        + "\n".join(dir_blocks)
+    )
+    with open(os.path.join(dst_root, "index.theme"), "w", encoding="utf-8") as f:
+        f.write(index_txt)
+
+for dt in ("Fluent-round-dark", "Fluent-round-light"):
+    dt_icons = os.path.join(rootfs, "usr", "share", "plasma", "desktoptheme", dt, "icons")
+    if os.path.isdir(dt_icons):
+        for fname in os.listdir(dt_icons):
+            if fname not in ("battery.svgz", "audio.svgz", "network.svgz"):
+                try:
+                    os.remove(os.path.join(dt_icons, fname))
+                except OSError:
+                    pass
+PYHYBRID
 
 python3 - << 'PYICONS'
 import gzip, os, re, shutil, subprocess
@@ -386,7 +662,6 @@ extractions = [
     ("notification.svgz", "22-22-notification-active", "notification-active.svg", 22),
     ("notification.svgz", "22-22-notification-disabled", "notification-disabled.svg", 22),
     ("video.svgz", "22-22-video-display-brightness", "brightness-high.svg", 22),
-    ("user.svgz", "22-22-user-desktop", "user-desktop.svg", 22),
     ("go.svgz", "go-up", "arrow-up.svg", 22),
     ("go.svgz", "go-down", "arrow-down.svg", 22),
     ("battery.svgz", "22-22-Battery", "battery.svg", 22),
@@ -412,7 +687,7 @@ tray_icons_list = [
     "network-wireless-connected-100", "network-wireless-connected-80", "network-wireless-connected-60",
     "network-wireless-connected-40", "network-wireless-connected-20", "network-wireless-disconnected", "network-wireless-off",
     "device-notifier", "notification", "notification-inactive", "notification-active", "notification-disabled",
-    "brightness-high", "user-desktop", "arrow-up", "arrow-down",
+    "brightness-high", "arrow-up", "arrow-down",
     "battery", "battery-100", "battery-080", "battery-060", "battery-040", "battery-020", "battery-000", "battery-charging"
 ]
 
@@ -427,15 +702,6 @@ target_dirs = [
     f"{rootfs}/usr/share/icons/breeze-dark/devices/24",
     f"{rootfs}/usr/share/icons/breeze-dark/devices/22",
     f"{rootfs}/usr/share/icons/breeze-dark/devices/16",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/symbolic/status",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/symbolic/devices",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/symbolic/actions",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/24x24/panel",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/22x22/panel",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/24x24/status",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/22x22/status",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/24x24/devices",
-    f"{rootfs}/usr/share/icons/Papirus-Dark/22x22/devices",
 ]
 
 for tdir in target_dirs:
@@ -613,9 +879,9 @@ SPLASH_QML
         if [ -f "${target}/defaults" ]; then
             sed -i 's/\r$//' "${target}/defaults" 2>/dev/null || true
             if [ "${t}" = "org.raytolfas.light" ]; then
-                sed -i 's/cursorTheme=breeze_cursors/cursorTheme=Bibata-Modern-Classic/g; s/cursorTheme=Fluent-dark-cursors/cursorTheme=Bibata-Modern-Classic/g; s/Theme=Papirus-Dark/Theme=Papirus-Light/g; s/Theme=Fluent-dark/Theme=Papirus-Light/g; s/Theme=Fluent-light/Theme=Papirus-Light/g; s/name=Fluent-round-dark/name=Fluent-round-light/g; s/widgetStyle=kvantum-dark/widgetStyle=Breeze/g; s/floating=1/floating=0/g' "${target}/defaults" 2>/dev/null || true
+                sed -i 's/cursorTheme=breeze_cursors/cursorTheme=Bibata-Modern-Classic/g; s/cursorTheme=Fluent-dark-cursors/cursorTheme=Bibata-Modern-Classic/g; s/Theme=Papirus-Dark/Theme=Raytolfas-Hybrid-Light/g; s/Theme=Papirus-Light/Theme=Raytolfas-Hybrid-Light/g; s/Theme=Fluent-dark/Theme=Raytolfas-Hybrid-Light/g; s/Theme=Fluent-light/Theme=Raytolfas-Hybrid-Light/g; s/name=Fluent-round-dark/name=Fluent-round-light/g; s/widgetStyle=kvantum-dark/widgetStyle=Breeze/g; s/floating=1/floating=0/g' "${target}/defaults" 2>/dev/null || true
             else
-                sed -i 's/cursorTheme=breeze_cursors/cursorTheme=Bibata-Modern-Classic/g; s/cursorTheme=Fluent-dark-cursors/cursorTheme=Bibata-Modern-Classic/g; s/Theme=Fluent-dark/Theme=Papirus-Dark/g; s/Theme=Fluent-light/Theme=Papirus-Dark/g; s/widgetStyle=kvantum-dark/widgetStyle=Breeze/g; s/floating=1/floating=0/g' "${target}/defaults" 2>/dev/null || true
+                sed -i 's/cursorTheme=breeze_cursors/cursorTheme=Bibata-Modern-Classic/g; s/cursorTheme=Fluent-dark-cursors/cursorTheme=Bibata-Modern-Classic/g; s/Theme=Papirus-Dark/Theme=Raytolfas-Hybrid-Dark/g; s/Theme=Fluent-dark/Theme=Raytolfas-Hybrid-Dark/g; s/Theme=Fluent-light/Theme=Raytolfas-Hybrid-Dark/g; s/widgetStyle=kvantum-dark/widgetStyle=Breeze/g; s/floating=1/floating=0/g' "${target}/defaults" 2>/dev/null || true
             fi
         fi
     fi
@@ -661,7 +927,7 @@ smallestReadableFont=Noto Sans,9,-1,5,50,0,0,0,0,0
 toolBarFont=Noto Sans,11,-1,5,50,0,0,0,0,0
 
 [Icons]
-Theme=Papirus-Dark
+Theme=Raytolfas-Hybrid-Dark
 
 [KDE]
 LookAndFeelPackage=org.raytolfas.desktop
@@ -686,7 +952,7 @@ cat << 'GTK_INI' | tee "${ROOTFS}/etc/gtk-3.0/settings.ini" "${ROOTFS}/etc/skel/
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-theme-name=Breeze-Dark
-gtk-icon-theme-name=Papirus-Dark
+gtk-icon-theme-name=Raytolfas-Hybrid-Dark
 gtk-cursor-theme-name=Bibata-Modern-Classic
 gtk-font-name=Noto Sans 11
 GTK_INI
@@ -751,11 +1017,12 @@ fi
 
 for lnf_id in org.raytolfas.desktop org.raytolfas.light com.github.vinceliuice.Fluent-round-dark; do
     if [ -d "${ROOTFS}/usr/share/plasma/look-and-feel/${lnf_id}" ]; then
-        lnf_name="System Dark"
-        [ "${lnf_id}" = "org.raytolfas.light" ] && lnf_name="System Light"
+        lnf_name="Raytolfas OS Theme Original"
+        [ "${lnf_id}" = "org.raytolfas.light" ] && lnf_name="Raytolfas OS Theme Light"
         [ "${lnf_id}" = "com.github.vinceliuice.Fluent-round-dark" ] && lnf_name="Fluent Round Dark"
         cat << LNF_META > "${ROOTFS}/usr/share/plasma/look-and-feel/${lnf_id}/metadata.json"
 {
+    "KPackageStructure": "Plasma/LookAndFeel",
     "KPlugin": {
         "Authors": [
             {
@@ -766,9 +1033,6 @@ for lnf_id in org.raytolfas.desktop org.raytolfas.light com.github.vinceliuice.F
         "Description": "${lnf_name}",
         "Id": "${lnf_id}",
         "Name": "${lnf_name}",
-        "ServiceTypes": [
-            "Plasma/LookAndFeel"
-        ],
         "Version": "6.0",
         "Website": "https://os.raytolfas.com"
     },
@@ -777,6 +1041,60 @@ for lnf_id in org.raytolfas.desktop org.raytolfas.light com.github.vinceliuice.F
 LNF_META
     fi
 done
+
+if [ -d "${ROOTFS}/usr/share/plasma/look-and-feel/org.raytolfas.desktop/contents" ]; then
+    cat << 'LNF_DEF' > "${ROOTFS}/usr/share/plasma/look-and-feel/org.raytolfas.desktop/contents/defaults"
+[kdeglobals][KDE]
+LookAndFeelPackage=org.raytolfas.desktop
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=FluentDark
+
+[kdeglobals][Icons]
+Theme=Raytolfas-Hybrid-Dark
+
+[plasmarc][Theme]
+name=Fluent-round-dark
+
+[kcminputrc][Mouse]
+cursorTheme=Bibata-Modern-Classic
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__Fluent-round-dark-normal
+ButtonsOnRight=IAX
+LNF_DEF
+fi
+
+if [ -d "${ROOTFS}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents" ]; then
+    cat << 'LNF_LIGHT' > "${ROOTFS}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents/defaults"
+[kdeglobals][KDE]
+LookAndFeelPackage=org.raytolfas.light
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=FluentLight
+
+[kdeglobals][Icons]
+Theme=Raytolfas-Hybrid-Light
+
+[plasmarc][Theme]
+name=Fluent-round-light
+
+[kcminputrc][Mouse]
+cursorTheme=Bibata-Modern-Classic
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__Fluent-round-light-normal
+ButtonsOnRight=IAX
+
+[Wallpaper]
+defaultWallpaperTheme=Raytolfas
+defaultFileSuffix=.png
+LNF_LIGHT
+fi
 
 echo "[sync] Syncing Calamares modules..."
 mkdir -p "${ROOTFS}/etc/calamares/modules"
@@ -803,7 +1121,7 @@ Name=Install Raytolfas OS
 GenericName=System Installer
 Comment=Install the operating system to disk
 Exec=/usr/local/bin/raytolfas-install
-Icon=start-here-raytolfas
+Icon=raytolfas-logo
 Terminal=false
 StartupNotify=true
 Categories=Qt;System;
@@ -840,7 +1158,7 @@ if [ -f "$WAYDROID_NET" ]; then
 fi
 
 echo "[sync] Syncing tools, snapshot managers, and desktop entries..."
-for tool in raytolfas-control-center raytolfas-proton raytolfas-proton-update raytolfas-android raytolfas-apk-install raytolfas-waydroid-setup raytolfas-waydroid-net-fix prime-run raytolfas-mobile-test raytolfas-rqb-runner raytolfas-upgrade-iso btrfs-auto-snapshot limine-snapper-ext ananicy-cpp raytolfas-turbo raytolfas-dev raytolfas-bench raytolfas-appimage raytolfas-desktop-mode raytolfas-console-mode raytolfas-spotlight raytolfas-clean raytolfas-ri-growpart starship; do
+for tool in raytolfas-control-center raytolfas-proton raytolfas-proton-update raytolfas-android raytolfas-apk-install raytolfas-waydroid-setup raytolfas-waydroid-net-fix prime-run raytolfas-mobile-test raytolfas-rqb-runner raytolfas-upgrade-iso raytolfas-postinstall-cleanup raytolfas-hyprland-install btrfs-auto-snapshot limine-snapper-ext ananicy-cpp raytolfas-turbo raytolfas-dev raytolfas-bench raytolfas-appimage raytolfas-desktop-mode raytolfas-console-mode raytolfas-spotlight raytolfas-clean raytolfas-ri-growpart starship; do
     if [ -f "scripts/tools/${tool}" ]; then
         cp -f "scripts/tools/${tool}" "${ROOTFS}/usr/local/bin/${tool}"
         cp -f "scripts/tools/${tool}" "${ROOTFS}/usr/bin/${tool}"
@@ -886,21 +1204,41 @@ if [ -f config/icons/default-index.theme ]; then
 fi
 
 if [ -f config/starship/starship.toml ]; then
-    mkdir -p "${ROOTFS}/etc" "${ROOTFS}/etc/skel/.config" "${ROOTFS}/home/admin/.config"
+    mkdir -p "${ROOTFS}/etc" "${ROOTFS}/etc/skel/.config" "${ROOTFS}/home/admin/.config" "${ROOTFS}/root/.config"
     cp -f config/starship/starship.toml "${ROOTFS}/etc/starship.toml"
     cp -f config/starship/starship.toml "${ROOTFS}/etc/skel/.config/starship.toml"
     cp -f config/starship/starship.toml "${ROOTFS}/home/admin/.config/starship.toml"
-    chmod 0644 "${ROOTFS}/etc/starship.toml" "${ROOTFS}/etc/skel/.config/starship.toml" "${ROOTFS}/home/admin/.config/starship.toml"
+    cp -f config/starship/starship.toml "${ROOTFS}/root/.config/starship.toml"
+    chmod 0644 "${ROOTFS}/etc/starship.toml" "${ROOTFS}/etc/skel/.config/starship.toml" "${ROOTFS}/home/admin/.config/starship.toml" "${ROOTFS}/root/.config/starship.toml"
     chown -R 1000:1000 "${ROOTFS}/home/admin/.config/starship.toml" 2>/dev/null || true
 fi
 
-if ! grep -q "starship init bash" "${ROOTFS}/etc/bash.bashrc" 2>/dev/null; then
-    cat << 'STARSHIP_INIT' >> "${ROOTFS}/etc/bash.bashrc"
+for rc_file in "${ROOTFS}/etc/bash.bashrc" "${ROOTFS}/root/.bashrc" "${ROOTFS}/etc/skel/.bashrc" "${ROOTFS}/home/admin/.bashrc"; do
+    if [ -f "${rc_file}" ] && ! grep -q "starship init bash" "${rc_file}" 2>/dev/null; then
+        cat << 'STARSHIP_INIT' >> "${rc_file}"
 if command -v starship >/dev/null 2>&1; then
     eval "$(starship init bash)"
 fi
 STARSHIP_INIT
+    fi
+done
+
+if [ -f "${ROOTFS}/etc/skel/.config/fastfetch/config.jsonc" ]; then
+    mkdir -p "${ROOTFS}/etc/fastfetch" "${ROOTFS}/root/.config/fastfetch"
+    cp -f "${ROOTFS}/etc/skel/.config/fastfetch/config.jsonc" "${ROOTFS}/etc/fastfetch/config.jsonc"
+    cp -f "${ROOTFS}/etc/skel/.config/fastfetch/config.jsonc" "${ROOTFS}/root/.config/fastfetch/config.jsonc"
 fi
+
+cat << 'MOTD_SH' > "${ROOTFS}/etc/profile.d/raytolfas-motd.sh"
+if command -v fastfetch >/dev/null 2>&1 && [ -t 1 ]; then
+    if [ -f /etc/fastfetch/config.jsonc ]; then
+        fastfetch --config /etc/fastfetch/config.jsonc
+    else
+        fastfetch
+    fi
+fi
+MOTD_SH
+chmod 0755 "${ROOTFS}/etc/profile.d/raytolfas-motd.sh"
 
 if [ -f config/udev/70-game-controllers.rules ]; then
     mkdir -p "${ROOTFS}/etc/udev/rules.d"
@@ -1043,6 +1381,7 @@ echo "[sync] Configuring VM display auto-resize and guest Wayland helpers..."
 mkdir -p "${ROOTFS}/etc/systemd/system/virtualbox-guest-utils.service.d" "${ROOTFS}/etc/systemd/system/multi-user.target.wants" "${ROOTFS}/etc/systemd/system/sockets.target.wants" "${ROOTFS}/etc/xdg/autostart"
 cat << 'VBOX_DROPIN' > "${ROOTFS}/etc/systemd/system/virtualbox-guest-utils.service.d/override.conf"
 [Unit]
+ConditionVirtualization=oracle
 After=systemd-udevd.service
 Before=display-manager.service sddm.service
 
@@ -1147,9 +1486,67 @@ fi
 if which update-mime-database >/dev/null 2>&1; then
     update-mime-database "${ROOTFS}/usr/share/mime" 2>/dev/null || true
 fi
+cat << 'NM_CONF' > "${ROOTFS}/etc/NetworkManager/NetworkManager.conf"
+[main]
+plugins=ifupdown,keyfile
+dns=default
+rc-manager=file
+
+[ifupdown]
+managed=true
+
+[device]
+wifi.scan-rand-mac-address=no
+NM_CONF
+
+mkdir -p "${ROOTFS}/etc/NetworkManager/conf.d"
+cat << 'WIFI_PS' > "${ROOTFS}/etc/NetworkManager/conf.d/default-wifi-powersave-on.conf"
+[connection]
+wifi.powersave = 2
+WIFI_PS
+cat << 'NM_DHCP' > "${ROOTFS}/etc/NetworkManager/conf.d/dhcp-client.conf"
+[main]
+dhcp=internal
+NM_DHCP
+
+rm -f "${ROOTFS}/etc/resolv.conf"
+cat << 'RESOLV_CONF' > "${ROOTFS}/etc/resolv.conf"
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+RESOLV_CONF
+chmod 0644 "${ROOTFS}/etc/resolv.conf"
+sed -i 's/ sss//g' "${ROOTFS}/etc/nsswitch.conf" 2>/dev/null || true
+
+cat << 'GRUB_DEF' > "${ROOTFS}/etc/default/grub"
+GRUB_DEFAULT=0
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_TIMEOUT=2
+GRUB_RECORDFAIL_TIMEOUT=2
+GRUB_DISTRIBUTOR="Raytolfas OS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=0 systemd.show_status=0 rd.udev.log_level=0 vt.global_cursor_default=0"
+GRUB_CMDLINE_LINUX=""
+GRUB_DEF
+
+mkdir -p "${ROOTFS}/etc/systemd/journald.conf.d"
+cat << 'JRNL_EOF' > "${ROOTFS}/etc/systemd/journald.conf.d/99-raytolfas.conf"
+[Journal]
+SystemMaxUse=100M
+MaxRetentionSec=7day
+JRNL_EOF
+
+if [ -f "${ROOTFS}/etc/grub.d/05_debian_theme" ]; then
+    sed -i 's/Tanglu|Ubuntu|Kubuntu)/Tanglu|Ubuntu|Kubuntu|Raytolfas*)/g' "${ROOTFS}/etc/grub.d/05_debian_theme"
+fi
+if [ -f "${ROOTFS}/etc/grub.d/00_header" ]; then
+    sed -i 's/set timeout_style=menu/set timeout_style=hidden/g' "${ROOTFS}/etc/grub.d/00_header"
+fi
+
 if [ -d "${ROOTFS}/etc" ]; then
+    rm -f "${ROOTFS}/etc/xdg/autostart/snap-userd-autostart.desktop" 2>/dev/null || true
     chroot "${ROOTFS}" systemd-hwdb update 2>/dev/null || true
-    chroot "${ROOTFS}" systemctl mask whoopsie.service apport.service kerneloops.service systemd-pstore.service apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer kde-baloo.service 2>/dev/null || true
+    chroot "${ROOTFS}" systemctl enable bluetooth.service 2>/dev/null || true
+    chroot "${ROOTFS}" systemctl disable waydroid-container.service lxc.service lxc-net.service lxc-monitord.service NetworkManager-wait-online.service networking.service dhcpcd.service sssd.service 2>/dev/null || true
+    chroot "${ROOTFS}" systemctl mask whoopsie.service apport.service kerneloops.service systemd-pstore.service apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer kde-baloo.service NetworkManager-wait-online.service networking.service dhcpcd.service sssd.service snapd.service snapd.seeded.service snapd.apparmor.service snapd.autoimport.service snapd.core-fixup.service snapd.recovery-chooser-trigger.service grub-common.service grub-initrd-fallback.service e2scrub_reap.service secureboot-db.service 2>/dev/null || true
     rm -rf "${ROOTFS}/var/lib/apt/lists/"* "${ROOTFS}/tmp/"* "${ROOTFS}/var/tmp/"* 2>/dev/null || true
 fi
 

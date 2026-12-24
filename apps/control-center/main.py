@@ -5,8 +5,8 @@ from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, pyqtProperty, QUrl
 from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
-CURRENT_VERSION = "v26.11.0"
-CURRENT_PATCH_VERSION = "v26.11.0"
+CURRENT_VERSION = "v26.12.0"
+CURRENT_PATCH_VERSION = "v26.12.0"
 UPDATE_ENDPOINT = "https://os.raytolfas.cc/update"
 
 def _parse_ver(v):
@@ -43,15 +43,15 @@ class ControlCenterBackend(QObject):
         self._patch_url = ""
         self._patch_version = CURRENT_PATCH_VERSION
 
-        self._snapshot_status = self._get_snapshot_status()
+        self._snapshot_status = "Checking..."
         self._snapshot_busy = False
 
-        self._waydroid_status = self._get_waydroid_status()
-        self._proton_version = self._get_proton_version()
+        self._waydroid_status = "Checking..."
+        self._proton_version = "Checking..."
         self._proton_updating = False
 
         self._current_theme = "dark"
-        self._accent_color = "#0078D4"
+        self._accent_color = "#A250FF"
         self._panel_style = "docked"
         self._window_buttons = "right"
         self._cursor_theme = "Bibata-Modern-Classic"
@@ -60,13 +60,92 @@ class ControlCenterBackend(QObject):
         self._anim_speed = "fluid"
         self._clean_status = "Ready to optimize memory and clear cache"
         self._clean_busy = False
+        self._gamemode_active = False
+        self._mangohud_active = False
+        self._power_profile = "balanced"
+        self._turbo_active = False
+        self._dev_status = {"rust": "Checking...", "python": "Python 3", "node": "Checking...", "cpp": "Build Tools", "docker": "Checking..."}
+        self._dev_busy = False
+        self._snapshots_list = []
+        self._login_sound_enabled, self._login_sound_volume = self._get_login_sound_cfg()
+        self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = "Detecting...", "...", "...", "..."
+        self._driver_status = "Ready"
+        self._driver_busy = False
+        self._hyprland_status = "Installed" if shutil.which("Hyprland") or Path.home().joinpath(".nix-profile/bin/Hyprland").exists() else "Not installed"
+        self._dns_mode = self._get_dns_mode()
+        self._diag_status = "Export system logs, network and GPU info"
+        self._diag_busy = False
+        threading.Thread(target=self._init_probes, daemon=True).start()
+
+    def _init_probes(self):
+        self._snapshot_status = self._get_snapshot_status()
+        self._waydroid_status = self._get_waydroid_status()
+        self._proton_version = self._get_proton_version()
         self._gamemode_active = self._check_gamemode()
         self._mangohud_active = self._check_mangohud()
         self._power_profile = self._get_power_profile()
         self._turbo_active = self._check_turbo()
         self._dev_status = self._get_dev_status()
-        self._dev_busy = False
         self._snapshots_list = self._get_snapshots_list()
+        self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = self._get_gpu_info()
+        self.stateChanged.emit()
+
+    def _get_gpu_info(self):
+        gpu_name = "Integrated / Standard VGA"
+        gpu_driver = "mesa"
+        vulkan = "Unavailable"
+        vaapi = "Unavailable"
+        try:
+            out = subprocess.check_output(["lspci", "-nnk"], stderr=subprocess.DEVNULL, text=True)
+            lines = out.splitlines()
+            for idx, line in enumerate(lines):
+                if "VGA compatible controller" in line or "3D controller" in line:
+                    gpu_name = line.split(":", 2)[-1].strip()
+                    for sub in lines[idx+1:idx+5]:
+                        if "Kernel driver in use:" in sub:
+                            gpu_driver = sub.split(":", 1)[1].strip()
+                            break
+                    break
+        except Exception:
+            pass
+        if shutil.which("vulkaninfo"):
+            try:
+                vout = subprocess.check_output(["vulkaninfo", "--summary"], stderr=subprocess.DEVNULL, text=True, timeout=3)
+                if "GPU" in vout:
+                    vulkan = "Available"
+            except Exception:
+                pass
+        if shutil.which("vainfo"):
+            try:
+                vaout = subprocess.check_output(["vainfo"], stderr=subprocess.DEVNULL, text=True, timeout=3)
+                if "VAProfile" in vaout:
+                    vaapi = "Available"
+            except Exception:
+                pass
+        return gpu_name, gpu_driver, vulkan, vaapi
+
+    def _get_login_sound_cfg(self):
+        cfg = Path.home() / ".config" / "raytolfas-login-sound.conf"
+        enabled = True
+        volume = 35
+        if cfg.exists():
+            try:
+                for line in cfg.read_text().splitlines():
+                    if line.startswith("ENABLED="):
+                        enabled = line.split("=", 1)[1].strip().lower() == "true"
+                    elif line.startswith("VOLUME="):
+                        volume = max(0, min(100, int(line.split("=", 1)[1].strip())))
+            except Exception:
+                pass
+        return enabled, volume
+
+    def _save_login_sound_cfg(self):
+        cfg = Path.home() / ".config" / "raytolfas-login-sound.conf"
+        try:
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            cfg.write_text(f"ENABLED={'true' if self._login_sound_enabled else 'false'}\nVOLUME={self._login_sound_volume}\n")
+        except OSError:
+            pass
 
     def _check_turbo(self):
         try:
@@ -346,6 +425,42 @@ class ControlCenterBackend(QObject):
     @pyqtProperty(bool, notify=stateChanged)
     def dev_busy(self): return self._dev_busy
 
+    @pyqtProperty(bool, notify=stateChanged)
+    def login_sound_enabled(self): return self._login_sound_enabled
+
+    @pyqtProperty(int, notify=stateChanged)
+    def login_sound_volume(self): return self._login_sound_volume
+
+    @pyqtProperty(str, notify=stateChanged)
+    def gpu_name(self): return self._gpu_name
+
+    @pyqtProperty(str, notify=stateChanged)
+    def gpu_driver(self): return self._gpu_driver
+
+    @pyqtProperty(str, notify=stateChanged)
+    def vulkan_status(self): return self._vulkan_status
+
+    @pyqtProperty(str, notify=stateChanged)
+    def vaapi_status(self): return self._vaapi_status
+
+    @pyqtProperty(str, notify=stateChanged)
+    def driver_status(self): return self._driver_status
+
+    @pyqtProperty(bool, notify=stateChanged)
+    def driver_busy(self): return self._driver_busy
+
+    @pyqtProperty(str, notify=stateChanged)
+    def hyprland_status(self): return self._hyprland_status
+
+    @pyqtProperty(str, notify=stateChanged)
+    def dns_mode(self): return self._dns_mode
+
+    @pyqtProperty(str, notify=stateChanged)
+    def diag_status(self): return self._diag_status
+
+    @pyqtProperty(bool, notify=stateChanged)
+    def diag_busy(self): return self._diag_busy
+
     @pyqtSlot()
     def check_for_updates(self):
         if self._update_checking:
@@ -602,17 +717,29 @@ class ControlCenterBackend(QObject):
         try:
             target_deb = "/tmp/raytolfas_patch.deb"
             urllib.request.urlretrieve(url, target_deb)
+            os.chmod(target_deb, 0o644)
+            self._patch_status = "Creating pre-patch snapshot..."
+            self.stateChanged.emit()
+            subprocess.run(["pkexec", "btrfs-auto-snapshot", "create", "pre-patch"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self._patch_status = "Installing patch..."
             self.stateChanged.emit()
             proc = subprocess.run(
-                ["pkexec", "apt-get", "install", "-y", "--allow-downgrades", target_deb],
+                ["pkexec", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "--allow-downgrades", target_deb],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True
             )
+            if proc.returncode != 0:
+                proc = subprocess.run(
+                    ["pkexec", "bash", "-c", f"dpkg -i --force-overwrite {target_deb} && DEBIAN_FRONTEND=noninteractive apt-get install -f -y"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True
+                )
             if proc.returncode == 0:
                 self._os_version = self._get_os_version()
                 self._snapshot_status = self._get_snapshot_status()
+                self._snapshots_list = self._get_snapshots_list()
                 self._patch_status = f"Patch {self._patch_version} installed. Reboot required."
                 self._patch_available = False
             else:
@@ -634,14 +761,18 @@ class ControlCenterBackend(QObject):
         if theme_name == "dark":
             scheme = "FluentDark"
             look = "org.raytolfas.desktop"
-            icons = "Papirus-Dark"
+            icons = "Raytolfas-Hybrid-Dark"
+            wallpaper = "/usr/share/wallpapers/Raytolfas/wallpaper.png"
         else:
             scheme = "FluentLight"
             look = "org.raytolfas.light"
-            icons = "Papirus-Light"
+            icons = "Raytolfas-Hybrid-Light"
+            wallpaper = "/usr/share/wallpapers/Raytolfas/wallpaper-white.png"
 
         subprocess.Popen(["plasma-apply-colorscheme", scheme], stderr=subprocess.DEVNULL)
         subprocess.Popen(["plasma-apply-lookandfeel", "-a", look], stderr=subprocess.DEVNULL)
+        if os.path.exists(wallpaper) and shutil.which("plasma-apply-wallpaperimage"):
+            subprocess.Popen(["plasma-apply-wallpaperimage", wallpaper], stderr=subprocess.DEVNULL)
         self._kwrite("kdeglobals", "Icons", "Theme", icons)
         for chg in ("/usr/lib/x86_64-linux-gnu/plasma-changeicons", "/usr/libexec/plasma-changeicons"):
             if os.path.exists(chg):
@@ -766,6 +897,53 @@ class ControlCenterBackend(QObject):
         subprocess.Popen(["/usr/bin/raytolfas-spotlight"], start_new_session=True)
 
     @pyqtSlot()
+    def toggle_login_sound(self):
+        self._login_sound_enabled = not self._login_sound_enabled
+        self._save_login_sound_cfg()
+        self.stateChanged.emit()
+
+    @pyqtSlot(int)
+    def set_login_sound_volume(self, vol):
+        self._login_sound_volume = max(0, min(100, int(vol)))
+        self._save_login_sound_cfg()
+        self.stateChanged.emit()
+
+    @pyqtSlot()
+    def refresh_gpu_info(self):
+        self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = self._get_gpu_info()
+        self.stateChanged.emit()
+
+    @pyqtSlot()
+    def install_nvidia_driver(self):
+        if self._driver_busy:
+            return
+        self._driver_busy = True
+        self._driver_status = "Installing NVIDIA driver..."
+        self.stateChanged.emit()
+        def _bg():
+            try:
+                proc = subprocess.run(
+                    ["pkexec", "bash", "-c", "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ubuntu-drivers-common && ubuntu-drivers install"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True
+                )
+                if proc.returncode == 0:
+                    self._driver_status = "Installed. Reboot required."
+                    self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = self._get_gpu_info()
+                else:
+                    self._driver_status = f"Failed ({proc.returncode})"
+            except Exception as e:
+                self._driver_status = f"Error: {e}"
+            self._driver_busy = False
+            self.stateChanged.emit()
+        threading.Thread(target=_bg, daemon=True).start()
+
+    @pyqtSlot()
+    def install_hyprland(self):
+        subprocess.Popen(["konsole", "-e", "/usr/bin/raytolfas-hyprland-install"], start_new_session=True)
+
+    @pyqtSlot()
     def run_benchmark(self):
         subprocess.Popen(["konsole", "-e", "/usr/bin/raytolfas-bench"], start_new_session=True)
 
@@ -844,15 +1022,83 @@ class ControlCenterBackend(QObject):
         self._qdbus(["org.kde.KWin", "/KWin", "reconfigure"])
         self.stateChanged.emit()
 
+    def _get_dns_mode(self):
+        try:
+            txt = Path("/etc/resolv.conf").read_text()
+            if "94.140.14.14" in txt:
+                return "adguard"
+            if "8.8.8.8" in txt and "1.1.1.1" not in txt:
+                return "google"
+            if "1.1.1.1" in txt:
+                return "cloudflare"
+        except Exception:
+            pass
+        return "auto"
+
+    @pyqtSlot(str)
+    def set_dns_mode(self, mode):
+        self._dns_mode = mode
+        self.stateChanged.emit()
+        def _bg():
+            if mode == "cloudflare":
+                cmd = 'printf "nameserver 1.1.1.1\\nnameserver 1.0.0.1\\n" > /etc/resolv.conf'
+            elif mode == "adguard":
+                cmd = 'printf "nameserver 94.140.14.14\\nnameserver 94.140.15.15\\n" > /etc/resolv.conf'
+            elif mode == "google":
+                cmd = 'printf "nameserver 8.8.8.8\\nnameserver 8.8.4.4\\n" > /etc/resolv.conf'
+            else:
+                cmd = 'systemctl restart NetworkManager'
+            subprocess.run(["pkexec", "bash", "-c", cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        threading.Thread(target=_bg, daemon=True).start()
+
+    @pyqtSlot()
+    def run_diagnostics(self):
+        if self._diag_busy:
+            return
+        self._diag_busy = True
+        self._diag_status = "Collecting diagnostics..."
+        self.stateChanged.emit()
+        def _bg():
+            try:
+                desktop = Path.home() / "Desktop"
+                out_path = (desktop if desktop.exists() else Path.home()) / "raytolfas-diagnostics.txt"
+                cmds = [
+                    ("UNAME", ["uname", "-a"]),
+                    ("OS-RELEASE", ["cat", "/etc/os-release"]),
+                    ("PCI", ["lspci", "-nnk"]),
+                    ("IP", ["ip", "-br", "a"]),
+                    ("DNS", ["cat", "/etc/resolv.conf"]),
+                    ("FAILED UNITS", ["systemctl", "--failed", "--no-pager"]),
+                    ("JOURNAL ERRORS", ["journalctl", "-p", "3", "-n", "40", "--no-pager"]),
+                    ("SNAPSHOTS", ["btrfs-auto-snapshot", "list-names"]),
+                ]
+                lines = []
+                for title, c in cmds:
+                    lines.append(f"=== {title} ===")
+                    try:
+                        res = subprocess.check_output(c, stderr=subprocess.STDOUT, text=True, timeout=5)
+                        lines.append(res.strip())
+                    except Exception as ex:
+                        lines.append(f"Error: {ex}")
+                    lines.append("")
+                out_path.write_text("\n".join(lines))
+                self._diag_status = f"Saved: {out_path}"
+            except Exception as e:
+                self._diag_status = f"Error: {e}"
+            self._diag_busy = False
+            self.stateChanged.emit()
+        threading.Thread(target=_bg, daemon=True).start()
+
 def main():
+    os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Control Center")
 
-    papirus_icon = "/usr/share/icons/Papirus-Dark/48x48/apps/tweaks-app.svg"
+    fluent_dark_icon = "/usr/share/icons/Fluent-dark/scalable/apps/tweaks-app.svg"
     fluent_icon = "/usr/share/icons/.Fluent-base/scalable/apps/tweaks-app.svg"
     icon_path = "/usr/share/icons/hicolor/512x512/apps/raytolfas-logo.png"
-    if os.path.exists(papirus_icon):
-        app.setWindowIcon(QIcon(papirus_icon))
+    if os.path.exists(fluent_dark_icon):
+        app.setWindowIcon(QIcon(fluent_dark_icon))
     elif os.path.exists(fluent_icon):
         app.setWindowIcon(QIcon(fluent_icon))
     elif os.path.exists(icon_path):
@@ -860,6 +1106,14 @@ def main():
 
     backend = ControlCenterBackend()
     engine = QQmlApplicationEngine()
+    def _on_warnings(warnings):
+        try:
+            with open("/tmp/raytolfas-control-center.log", "a") as f:
+                for w in warnings:
+                    f.write(w.toString() + "\n")
+        except Exception:
+            pass
+    engine.warnings.connect(_on_warnings)
     engine.rootContext().setContextProperty("backend", backend)
 
     qml_file = Path(__file__).parent / "ControlCenter.qml"

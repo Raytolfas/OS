@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+rm -f /etc/sddm.conf.d/autologin.conf
+rm -f /home/*/Desktop/calamares.desktop
+rm -f /etc/skel/Desktop/calamares.desktop
+rm -f /usr/share/applications/calamares.desktop
+rm -f /usr/local/bin/raytolfas-install
+rm -f /usr/share/wayland-sessions/plasma-mobile.desktop
+if awk -F: '$3 >= 1000 && $3 < 60000 && $1 != "admin" {found=1} END{exit !found}' /etc/passwd; then
+    userdel -r -f admin 2>/dev/null || rm -rf /home/admin
+fi
+for u in $(awk -F: '$3 >= 1000 && $3 < 60000 {print $1}' /etc/passwd); do
+    usermod -aG sudo,input,video,render,audio,plugdev "$u" 2>/dev/null || true
+done
+if grep -q "10.255.255.254" /etc/resolv.conf 2>/dev/null; then
+    printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > /etc/resolv.conf
+fi
+update-grub 2>/dev/null || true
+/usr/local/bin/btrfs-auto-snapshot create initial-install 2>/dev/null || true
