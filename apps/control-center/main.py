@@ -6,7 +6,7 @@ from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
 CURRENT_VERSION = "v26.12.0"
-CURRENT_PATCH_VERSION = "v26.12.0"
+CURRENT_PATCH_VERSION = "v26.12.1"
 UPDATE_ENDPOINT = "https://os.raytolfas.cc/update"
 
 def _parse_ver(v):
