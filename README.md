@@ -1,4 +1,4 @@
-<div align="center">
+<div align="left">
   <img alt="logo" src="https://raw.githubusercontent.com/Raytolfas/Assets/refs/heads/main/RaytolfasOS/logo-fatc.svg" height="196px" />
   <h1>Raytolfas OS</h1>
 </div>
