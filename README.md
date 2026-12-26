@@ -1,6 +1,7 @@
-![Raytolfas OS Banner](https://capsule-render.vercel.app/api?type=waving&height=300&color=a250ff&section=header&reversal=false&text=Raytolfas+OS&textBg=false&fontColor=fff&fontSize=70&fontAlign=50&fontAlignY=50&animation=fadeIn&rotate=0&strokeWidth=0&descSize=20&descAlign=50&descAlignY=60)
-
-# Raytolfas OS
+<div align="center">
+  <img alt="logo" src="https://raw.githubusercontent.com/Raytolfas/Assets/refs/heads/main/RaytolfasOS/logo-fatc.svg" height="196px" />
+  <h1>Raytolfas OS</h1>
+</div>
 
 [![Linux](https://badgen.net/badge/Linux/kernel?color=FCC624&icon=linux)](https://kernel.org)
 [![KDE Plasma](https://badgen.net/badge/KDE/Plasma?color=1D99F3)](https://kde.org)
