@@ -78,7 +78,7 @@ if [[ -d "${PLASMA_ROOTFS}" && -f "${REPO_ROOT}/build/.plasma_rootfs_ready" ]]; 
     else
         echo "[iso] packing filesystem.squashfs from plasma-rootfs..."
         sudo rm -f "${STAGING_DIR}/live/filesystem.squashfs" "/var/lib/raytolfas/filesystem.squashfs"
-        sudo mksquashfs "${PLASMA_ROOTFS}" "${STAGING_DIR}/live/filesystem.squashfs" -comp zstd -Xcompression-level 10 -b 256K -no-xattrs -noappend -processors 4 -mem 3G
+        sudo mksquashfs "${PLASMA_ROOTFS}" "${STAGING_DIR}/live/filesystem.squashfs" -comp zstd -Xcompression-level 19 -b 1M -no-xattrs -noappend -processors 4 -mem 3G
     fi
 fi
 

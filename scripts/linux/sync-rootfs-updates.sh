@@ -130,8 +130,24 @@ if [ -f assets/wallpaper.png ]; then
 fi
 
 if [ -f assets/wallpaper-white.png ]; then
-    mkdir -p "${ROOTFS}/usr/share/wallpapers/Raytolfas"
+    mkdir -p "${ROOTFS}/usr/share/wallpapers/Raytolfas" "${ROOTFS}/usr/share/wallpapers/Raytolfas-Light/contents/images"
     cp -f assets/wallpaper-white.png "${ROOTFS}/usr/share/wallpapers/Raytolfas/wallpaper-white.png"
+    cp -f assets/wallpaper-white.png "${ROOTFS}/usr/share/wallpapers/Raytolfas-Light/contents/images/1920x1080.png"
+    cat << 'WPLMETA' > "${ROOTFS}/usr/share/wallpapers/Raytolfas-Light/metadata.json"
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "dev@raytolfas.com",
+                "Name": "Raytolfas OS"
+            }
+        ],
+        "Id": "Raytolfas-Light",
+        "License": "Proprietary",
+        "Name": "Raytolfas Light"
+    }
+}
+WPLMETA
 fi
 
 if [ -f assets/fonts/Fruktur-Regular.ttf ]; then
@@ -142,9 +158,14 @@ if [ -f assets/fonts/Fruktur-Regular.ttf ]; then
 fi
 
 if [ -f config/kde/lockscreen/Clock.qml ]; then
-    mkdir -p "${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
-    cp -f config/kde/lockscreen/Clock.qml "${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/Clock.qml"
-    chmod 0644 "${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/Clock.qml"
+    LOCK_DIR="${ROOTFS}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
+    mkdir -p "${LOCK_DIR}"
+    cp -f config/kde/lockscreen/Clock.qml "${LOCK_DIR}/Clock.qml"
+    cp -f config/kde/lockscreen/Clock.qml "${LOCK_DIR}/RaytolfasClock.qml"
+    chmod 0644 "${LOCK_DIR}/Clock.qml" "${LOCK_DIR}/RaytolfasClock.qml"
+    if [ -f "${LOCK_DIR}/LockScreenUi.qml" ]; then
+        sed -i 's/^\([[:space:]]*\)Clock {/\1RaytolfasClock {/' "${LOCK_DIR}/LockScreenUi.qml"
+    fi
 fi
 
 if [ -f assets/look-screen-bg.png ]; then
@@ -474,6 +495,10 @@ keep_prefixes = (
     "audio-",
     "microphone-",
     "mic-",
+    "klipper",
+    "clipboard",
+    "device-notifier",
+    "drive-removable",
 )
 
 panel_subdirs = [
@@ -562,7 +587,7 @@ for dt in ("Fluent-round-dark", "Fluent-round-light"):
     dt_icons = os.path.join(rootfs, "usr", "share", "plasma", "desktoptheme", dt, "icons")
     if os.path.isdir(dt_icons):
         for fname in os.listdir(dt_icons):
-            if fname not in ("battery.svgz", "audio.svgz", "network.svgz"):
+            if fname not in ("battery.svgz", "audio.svgz", "network.svgz", "klipper.svgz", "device.svgz"):
                 try:
                     os.remove(os.path.join(dt_icons, fname))
                 except OSError:
@@ -1064,6 +1089,12 @@ cursorTheme=Bibata-Modern-Classic
 library=org.kde.kwin.aurorae
 theme=__aurorae__svg__Fluent-round-dark-normal
 ButtonsOnRight=IAX
+
+[Wallpaper]
+defaultWallpaperTheme=Raytolfas
+defaultFileSuffix=.png
+defaultWidth=1920
+defaultHeight=1080
 LNF_DEF
 fi
 
@@ -1091,9 +1122,16 @@ theme=__aurorae__svg__Fluent-round-light-normal
 ButtonsOnRight=IAX
 
 [Wallpaper]
-defaultWallpaperTheme=Raytolfas
+defaultWallpaperTheme=Raytolfas-Light
 defaultFileSuffix=.png
+defaultWidth=1920
+defaultHeight=1080
 LNF_LIGHT
+    if [ -f config/kde/org.kde.plasma.desktop-layout.js ]; then
+        mkdir -p "${ROOTFS}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents/layouts"
+        sed 's|/usr/share/wallpapers/Raytolfas/wallpaper.png|/usr/share/wallpapers/Raytolfas/wallpaper-white.png|g' config/kde/org.kde.plasma.desktop-layout.js > "${ROOTFS}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents/layouts/org.kde.plasma.desktop-layout.js"
+        chmod 0644 "${ROOTFS}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents/layouts/org.kde.plasma.desktop-layout.js"
+    fi
 fi
 
 echo "[sync] Syncing Calamares modules..."
@@ -1534,6 +1572,17 @@ SystemMaxUse=100M
 MaxRetentionSec=7day
 JRNL_EOF
 
+mkdir -p "${ROOTFS}/etc/apt/preferences.d"
+cat << 'NEON_PIN' > "${ROOTFS}/etc/apt/preferences.d/99-raytolfas-plasma6"
+Package: base-files base-files-dbgsym lsb-release neon-* distro-info* plymouth* grub* qt6-* libqt6* kf6-* libkf6* plasma-* kwin*
+Pin: origin "archive.neon.kde.org"
+Pin-Priority: -1
+
+Package: *
+Pin: origin "archive.neon.kde.org"
+Pin-Priority: 100
+NEON_PIN
+
 if [ -f "${ROOTFS}/etc/grub.d/05_debian_theme" ]; then
     sed -i 's/Tanglu|Ubuntu|Kubuntu)/Tanglu|Ubuntu|Kubuntu|Raytolfas*)/g' "${ROOTFS}/etc/grub.d/05_debian_theme"
 fi
@@ -1541,10 +1590,23 @@ if [ -f "${ROOTFS}/etc/grub.d/00_header" ]; then
     sed -i 's/set timeout_style=menu/set timeout_style=hidden/g' "${ROOTFS}/etc/grub.d/00_header"
 fi
 
+cat << 'MIME_EOF' | tee "${ROOTFS}/etc/xdg/mimeapps.list" "${ROOTFS}/etc/skel/.config/mimeapps.list" "${ROOTFS}/home/admin/.config/mimeapps.list" > /dev/null
+[Default Applications]
+image/png=org.kde.gwenview.desktop;
+image/jpeg=org.kde.gwenview.desktop;
+image/jpg=org.kde.gwenview.desktop;
+image/webp=org.kde.gwenview.desktop;
+image/gif=org.kde.gwenview.desktop;
+image/bmp=org.kde.gwenview.desktop;
+image/tiff=org.kde.gwenview.desktop;
+image/svg+xml=org.kde.gwenview.desktop;
+MIME_EOF
+chown 1000:1000 "${ROOTFS}/home/admin/.config/mimeapps.list" 2>/dev/null || true
+
 if [ -d "${ROOTFS}/etc" ]; then
     rm -f "${ROOTFS}/etc/xdg/autostart/snap-userd-autostart.desktop" 2>/dev/null || true
     chroot "${ROOTFS}" systemd-hwdb update 2>/dev/null || true
-    chroot "${ROOTFS}" systemctl enable bluetooth.service 2>/dev/null || true
+    chroot "${ROOTFS}" systemctl enable bluetooth.service systemd-timesyncd.service 2>/dev/null || true
     chroot "${ROOTFS}" systemctl disable waydroid-container.service lxc.service lxc-net.service lxc-monitord.service NetworkManager-wait-online.service networking.service dhcpcd.service sssd.service 2>/dev/null || true
     chroot "${ROOTFS}" systemctl mask whoopsie.service apport.service kerneloops.service systemd-pstore.service apt-daily.service apt-daily.timer apt-daily-upgrade.service apt-daily-upgrade.timer kde-baloo.service NetworkManager-wait-online.service networking.service dhcpcd.service sssd.service snapd.service snapd.seeded.service snapd.apparmor.service snapd.autoimport.service snapd.core-fixup.service snapd.recovery-chooser-trigger.service grub-common.service grub-initrd-fallback.service e2scrub_reap.service secureboot-db.service 2>/dev/null || true
     rm -rf "${ROOTFS}/var/lib/apt/lists/"* "${ROOTFS}/tmp/"* "${ROOTFS}/var/tmp/"* 2>/dev/null || true

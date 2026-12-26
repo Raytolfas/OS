@@ -84,6 +84,8 @@ apt-get install -y --no-install-recommends \
     plasma-nm \
     kcalc \
     ark \
+    gwenview \
+    systemd-timesyncd \
     pipewire \
     pipewire-alsa \
     pipewire-audio \

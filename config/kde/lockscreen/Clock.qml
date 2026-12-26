@@ -10,6 +10,11 @@ Item {
     implicitWidth: clockCol.implicitWidth
     implicitHeight: clockCol.implicitHeight
 
+    FontLoader {
+        id: frukturFont
+        source: "file:///usr/share/fonts/truetype/fruktur/Fruktur-Regular.ttf"
+    }
+
     Timer {
         interval: 1000
         running: true
@@ -35,7 +40,7 @@ Item {
             Text {
                 id: timeBase
                 text: clockRoot.timeStr
-                font.family: "Fruktur"
+                font.family: frukturFont.status === FontLoader.Ready ? frukturFont.name : "Fruktur"
                 font.pixelSize: 132
                 color: "white"
                 visible: false
@@ -63,7 +68,7 @@ Item {
             Text {
                 anchors.fill: timeBase
                 text: clockRoot.timeStr
-                font.family: "Fruktur"
+                font.family: frukturFont.status === FontLoader.Ready ? frukturFont.name : "Fruktur"
                 font.pixelSize: 132
                 color: "transparent"
                 style: Text.Outline

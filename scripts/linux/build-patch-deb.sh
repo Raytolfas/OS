@@ -49,9 +49,9 @@ Priority: optional
 Architecture: amd64
 Maintainer: Raytolfas <mixit@raytolfas.com>
 Replaces: raytolfas-patch-v26.11.1, raytolfas-patch-v26.11.0, raytolfas-patch-v26.10.2, raytolfas-patch-v26.10.1, raytolfas-patch-v26.10.0, raytolfas-patch
-Breaks: raytolfas-patch-v26.11.1, raytolfas-patch-v26.11.0, raytolfas-patch-v26.10.2, raytolfas-patch-v26.10.1, raytolfas-patch-v26.10.0, raytolfas-patch
+Conflicts: raytolfas-patch-v26.11.1, raytolfas-patch-v26.11.0, raytolfas-patch-v26.10.2, raytolfas-patch-v26.10.1, raytolfas-patch-v26.10.0, raytolfas-patch
 Provides: raytolfas-patch
-Recommends: kde-spectacle, vokoscreen-ng, gstreamer1.0-vaapi, mangohud, gamemode, power-profiles-daemon, nano, python3-evdev, libinput-tools, plasma-mobile, vkbasalt, goverlay, zram-tools, btrfs-progs, virtualbox-guest-utils, virtualbox-guest-x11, spice-vdagent
+Recommends: kde-spectacle, vokoscreen-ng, gstreamer1.0-vaapi, mangohud, gamemode, power-profiles-daemon, nano, python3-evdev, libinput-tools, vkbasalt, goverlay, zram-tools, btrfs-progs, virtualbox-guest-utils, virtualbox-guest-x11, spice-vdagent
 Description: Raytolfas OS D1 v26.12.0 Performance, Boot & UI Polish Patch
  Fast boot systemd optimization, official Fluent Icon Theme tray integration,
  Raytolfas OS Theme Original Global Theme, instant login sound, and #A250FF accent.
@@ -150,7 +150,7 @@ kw --file /etc/xdg/kwinrc --group "Compositing" --key "GLCore" "true"
 kw --file /etc/xdg/kwinrc --group "Compositing" --key "LatencyPolicy" "ExtremelyLow"
 kw --file /etc/xdg/kwinrc --group "Compositing" --key "WindowsBlockCompositing" "true"
 kw --file /etc/xdg/kwinrc --group "org.kde.kdecoration2" --key "library" "org.kde.kwin.aurorae"
-kw --file /etc/xdg/kwinrc --group "org.kde.kdecoration2" --key "theme" "__aurorae__svg__Fluent-round-dark"
+kw --file /etc/xdg/kwinrc --group "org.kde.kdecoration2" --key "theme" "__aurorae__svg__Fluent-round-dark-normal"
 kw --file /etc/xdg/kwinrc --group "org.kde.kdecoration2" --key "ButtonsOnRight" "IAX"
 kw --file /etc/xdg/kwinrc --group "Wayland" --key "AllowTearing" "true"
 kw --file /etc/xdg/kwinrc --group "Plugins" --key "magiclampEnabled" "true"
@@ -172,7 +172,7 @@ for u in /etc/skel /home/*; do
             kw --file "$u/.config/kwinrc" --group "Compositing" --key "LatencyPolicy" "ExtremelyLow"
             kw --file "$u/.config/kwinrc" --group "Compositing" --key "WindowsBlockCompositing" "true"
             kw --file "$u/.config/kwinrc" --group "org.kde.kdecoration2" --key "library" "org.kde.kwin.aurorae"
-            kw --file "$u/.config/kwinrc" --group "org.kde.kdecoration2" --key "theme" "__aurorae__svg__Fluent-round-dark"
+            kw --file "$u/.config/kwinrc" --group "org.kde.kdecoration2" --key "theme" "__aurorae__svg__Fluent-round-dark-normal"
             kw --file "$u/.config/kwinrc" --group "org.kde.kdecoration2" --key "ButtonsOnRight" "IAX"
             kw --file "$u/.config/kwinrc" --group "Wayland" --key "AllowTearing" "true"
             kw --file "$u/.config/kwinrc" --group "Plugins" --key "magiclampEnabled" "true"
@@ -184,7 +184,6 @@ for u in /etc/skel /home/*; do
             kw --file "$u/.config/kwinrc" --group "Effect-blur" --key "NoiseStrength" "0"
             kw --file "$u/.config/kwinrc" --group "Effect-magiclamp" --key "AnimationDuration" "250"
         fi
-        rm -f "$u/.config/plasmashellrc" 2>/dev/null || true
         if [ -f "$u/.config/plasma-org.kde.plasma.desktop-appletsrc" ]; then
             python3 - "$u/.config/plasma-org.kde.plasma.desktop-appletsrc" << 'PYPANEL' 2>/dev/null || true
 import sys
@@ -232,8 +231,6 @@ PYPANEL
         fi
     fi
 done
-
-rm -f /etc/xdg/plasmashellrc 2>/dev/null || true
 
 if [ -f /etc/MangoHud.conf ]; then
     for u in /etc/skel /home/*; do
@@ -363,8 +360,8 @@ for theme in ("Fluent-round-dark", "Fluent-round-light"):
                     fh.write(cleaned)
 PYSCRUB
 
-TARGET_DARK_ICONS="Fluent-dark"
-TARGET_LIGHT_ICONS="Fluent-light"
+TARGET_DARK_ICONS="Raytolfas-Hybrid-Dark"
+TARGET_LIGHT_ICONS="Raytolfas-Hybrid-Light"
 
 for pdir in /usr/share/icons/Papirus /usr/share/icons/Papirus-Dark /usr/share/icons/Papirus-Light; do
     [ -d "$pdir" ] || continue
@@ -775,7 +772,7 @@ widgetStyle=Breeze
 ColorScheme=FluentDark
 
 [kdeglobals][Icons]
-Theme=Fluent-dark
+Theme=Raytolfas-Hybrid-Dark
 
 [plasmarc][Theme]
 name=Fluent-round-dark
@@ -785,10 +782,79 @@ cursorTheme=Bibata-Modern-Classic
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__Fluent-round-dark
+theme=__aurorae__svg__Fluent-round-dark-normal
 ButtonsOnRight=IAX
+
+[Wallpaper]
+defaultWallpaperTheme=Raytolfas
+defaultFileSuffix=.png
+defaultWidth=1920
+defaultHeight=1080
 LNF_DEF
 fi
+
+if [ -d /usr/share/plasma/look-and-feel/org.raytolfas.light/contents ]; then
+    cat << 'LNF_LIGHT' > /usr/share/plasma/look-and-feel/org.raytolfas.light/contents/defaults
+[kdeglobals][KDE]
+LookAndFeelPackage=org.raytolfas.light
+widgetStyle=Breeze
+
+[kdeglobals][General]
+ColorScheme=FluentLight
+
+[kdeglobals][Icons]
+Theme=Raytolfas-Hybrid-Light
+
+[plasmarc][Theme]
+name=Fluent-round-light
+
+[kcminputrc][Mouse]
+cursorTheme=Bibata-Modern-Classic
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__Fluent-round-light-normal
+ButtonsOnRight=IAX
+
+[Wallpaper]
+defaultWallpaperTheme=Raytolfas-Light
+defaultFileSuffix=.png
+defaultWidth=1920
+defaultHeight=1080
+LNF_LIGHT
+fi
+
+cat << 'MIME_EOF' > /etc/xdg/mimeapps.list
+[Default Applications]
+image/png=org.kde.gwenview.desktop;
+image/jpeg=org.kde.gwenview.desktop;
+image/jpg=org.kde.gwenview.desktop;
+image/webp=org.kde.gwenview.desktop;
+image/gif=org.kde.gwenview.desktop;
+image/bmp=org.kde.gwenview.desktop;
+image/tiff=org.kde.gwenview.desktop;
+image/svg+xml=org.kde.gwenview.desktop;
+MIME_EOF
+for u in /etc/skel /home/*; do
+    if [ -d "$u/.config" ]; then
+        cp -f /etc/xdg/mimeapps.list "$u/.config/mimeapps.list" 2>/dev/null || true
+        if [ "$u" != "/etc/skel" ]; then
+            chown $(stat -c '%u:%g' "$u") "$u/.config/mimeapps.list" 2>/dev/null || true
+        fi
+    fi
+done
+mkdir -p /etc/apt/preferences.d
+cat << 'NEON_PIN' > /etc/apt/preferences.d/99-raytolfas-plasma6
+Package: base-files base-files-dbgsym lsb-release neon-* distro-info* plymouth* grub* qt6-* libqt6* kf6-* libkf6* plasma-* kwin*
+Pin: origin "archive.neon.kde.org"
+Pin-Priority: -1
+
+Package: *
+Pin: origin "archive.neon.kde.org"
+Pin-Priority: 100
+NEON_PIN
+
+systemctl enable --now systemd-timesyncd.service 2>/dev/null || true
 
 if [ -f /usr/share/sounds/raytolfas/login.ogg ]; then
     mkdir -p /etc/systemd/user/plasma-workspace.target.wants
@@ -900,6 +966,11 @@ fi
 if [ -d /boot/grub ]; then
     update-grub 2>/dev/null || true
 fi
+
+if [ -f /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreenUi.qml ]; then
+    sed -i 's/^\([[:space:]]*\)Clock {/\1RaytolfasClock {/' /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreenUi.qml
+fi
+fc-cache -f 2>/dev/null || true
 
 rm -f /etc/xdg/autostart/snap-userd-autostart.desktop 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
@@ -1096,17 +1167,41 @@ fi
 
 if [ -f "${REPO_ROOT}/config/kde/org.kde.plasma.desktop-layout.js" ]; then
     mkdir -p "${PKG_ROOT}/usr/share/plasma/look-and-feel/org.raytolfas.desktop/contents/layouts"
+    mkdir -p "${PKG_ROOT}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents/layouts"
     mkdir -p "${PKG_ROOT}/usr/share/plasma/look-and-feel/com.github.vinceliuice.Fluent-round-dark/contents/layouts"
     mkdir -p "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents"
     mkdir -p "${PKG_ROOT}/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents"
     cp -f "${REPO_ROOT}/config/kde/org.kde.plasma.desktop-layout.js" "${PKG_ROOT}/usr/share/plasma/look-and-feel/org.raytolfas.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
+    sed 's|/usr/share/wallpapers/Raytolfas/wallpaper.png|/usr/share/wallpapers/Raytolfas/wallpaper-white.png|g' "${REPO_ROOT}/config/kde/org.kde.plasma.desktop-layout.js" > "${PKG_ROOT}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents/layouts/org.kde.plasma.desktop-layout.js"
     cp -f "${REPO_ROOT}/config/kde/org.kde.plasma.desktop-layout.js" "${PKG_ROOT}/usr/share/plasma/look-and-feel/com.github.vinceliuice.Fluent-round-dark/contents/layouts/org.kde.plasma.desktop-layout.js"
     cp -f "${REPO_ROOT}/config/kde/org.kde.plasma.desktop-layout.js" "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js"
     cp -f "${REPO_ROOT}/config/kde/org.kde.plasma.desktop-layout.js" "${PKG_ROOT}/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js"
     chmod 0644 "${PKG_ROOT}/usr/share/plasma/look-and-feel/org.raytolfas.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
+    chmod 0644 "${PKG_ROOT}/usr/share/plasma/look-and-feel/org.raytolfas.light/contents/layouts/org.kde.plasma.desktop-layout.js"
     chmod 0644 "${PKG_ROOT}/usr/share/plasma/look-and-feel/com.github.vinceliuice.Fluent-round-dark/contents/layouts/org.kde.plasma.desktop-layout.js"
     chmod 0644 "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js"
     chmod 0644 "${PKG_ROOT}/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js"
+fi
+if [ -f "${REPO_ROOT}/assets/wallpaper-white.png" ]; then
+    mkdir -p "${PKG_ROOT}/usr/share/wallpapers/Raytolfas" "${PKG_ROOT}/usr/share/wallpapers/Raytolfas-Light/contents/images"
+    cp -f "${REPO_ROOT}/assets/wallpaper-white.png" "${PKG_ROOT}/usr/share/wallpapers/Raytolfas/wallpaper-white.png"
+    cp -f "${REPO_ROOT}/assets/wallpaper-white.png" "${PKG_ROOT}/usr/share/wallpapers/Raytolfas-Light/contents/images/1920x1080.png"
+    cat << 'WPLMETA' > "${PKG_ROOT}/usr/share/wallpapers/Raytolfas-Light/metadata.json"
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "dev@raytolfas.com",
+                "Name": "Raytolfas OS"
+            }
+        ],
+        "Id": "Raytolfas-Light",
+        "License": "Proprietary",
+        "Name": "Raytolfas Light"
+    }
+}
+WPLMETA
+    chmod 0644 "${PKG_ROOT}/usr/share/wallpapers/Raytolfas/wallpaper-white.png" "${PKG_ROOT}/usr/share/wallpapers/Raytolfas-Light/contents/images/1920x1080.png" "${PKG_ROOT}/usr/share/wallpapers/Raytolfas-Light/metadata.json"
 fi
 
 PLASMA_ROOTFS="/var/lib/raytolfas/plasma-rootfs"
@@ -1124,6 +1219,23 @@ if [ -d "${PLASMA_ROOTFS}/usr/share/icons/Fluent-dark" ]; then
     mkdir -p "${PKG_ROOT}/usr/share/icons"
     cp -a "${PLASMA_ROOTFS}/usr/share/icons/Fluent-dark" "${PKG_ROOT}/usr/share/icons/"
 fi
+for hybrid_dir in Raytolfas-Hybrid-Dark Raytolfas-Hybrid-Light; do
+    if [ -d "${PLASMA_ROOTFS}/usr/share/icons/${hybrid_dir}" ]; then
+        mkdir -p "${PKG_ROOT}/usr/share/icons"
+        cp -a "${PLASMA_ROOTFS}/usr/share/icons/${hybrid_dir}" "${PKG_ROOT}/usr/share/icons/"
+    fi
+done
+if [ -f "${REPO_ROOT}/assets/fonts/Fruktur-Regular.ttf" ]; then
+    mkdir -p "${PKG_ROOT}/usr/share/fonts/truetype/fruktur"
+    cp -f "${REPO_ROOT}/assets/fonts/Fruktur-Regular.ttf" "${PKG_ROOT}/usr/share/fonts/truetype/fruktur/Fruktur-Regular.ttf"
+    chmod 0644 "${PKG_ROOT}/usr/share/fonts/truetype/fruktur/Fruktur-Regular.ttf"
+fi
+if [ -f "${REPO_ROOT}/config/kde/lockscreen/Clock.qml" ]; then
+    mkdir -p "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
+    cp -f "${REPO_ROOT}/config/kde/lockscreen/Clock.qml" "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/Clock.qml"
+    cp -f "${REPO_ROOT}/config/kde/lockscreen/Clock.qml" "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/RaytolfasClock.qml"
+    chmod 0644 "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/Clock.qml" "${PKG_ROOT}/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/RaytolfasClock.qml"
+fi
 for fsub in 22/panel 24/panel symbolic/status symbolic/devices; do
     if [ -d "${PLASMA_ROOTFS}/usr/share/icons/.Fluent-dark-base/${fsub}" ]; then
         mkdir -p "${PKG_ROOT}/usr/share/icons/.Fluent-dark-base/${fsub}"
@@ -1135,4 +1247,12 @@ find "${PKG_ROOT}" -type d -exec chmod 0755 {} +
 
 dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${OUTPUT_DIR}/raytolfas-patch-v26.12.0_amd64.deb"
 
+mkdir -p "${PKG_ROOT}/usr/local/share/raytolfas"
+cp -f "${PKG_ROOT}/DEBIAN/postinst" "${PKG_ROOT}/usr/local/share/raytolfas/patch-apply.sh"
+chmod 0755 "${PKG_ROOT}/usr/local/share/raytolfas/patch-apply.sh"
+TAR_OUT="${OUTPUT_DIR}/raytolfas-patch-v26.12.0_amd64.tar.zst"
+tar --exclude="./DEBIAN" --numeric-owner --owner=0 --group=0 -C "${PKG_ROOT}" -cf - . | zstd -f -19 -T0 -o "${TAR_OUT}"
+sha256sum "${TAR_OUT}" > "${TAR_OUT}.sha256"
+
 echo "[patch] Built successfully: ${OUTPUT_DIR}/raytolfas-patch-v26.12.0_amd64.deb"
+echo "[patch] Built OTA archive: ${TAR_OUT}"

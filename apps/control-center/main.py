@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import sys, os, re, shutil, platform, subprocess, threading, json, urllib.request, urllib.error
+import sys, os, re, shutil, platform, subprocess, threading, json, hashlib, urllib.request, urllib.error
 from pathlib import Path
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, pyqtProperty, QUrl
 from PyQt6.QtGui import QGuiApplication, QIcon
@@ -41,6 +41,7 @@ class ControlCenterBackend(QObject):
         self._patch_available = False
         self._patch_checking = False
         self._patch_url = ""
+        self._patch_sha256 = ""
         self._patch_version = CURRENT_PATCH_VERSION
 
         self._snapshot_status = "Checking..."
@@ -504,11 +505,13 @@ class ControlCenterBackend(QObject):
 
                 patch_ver = data.get("patch_version", "")
                 p_url = data.get("patch_url", "")
+                p_sha256 = data.get("patch_sha256", "")
                 p_changelog = data.get("patch_changelog", "")
 
                 if _is_newer(patch_ver, CURRENT_PATCH_VERSION):
                     self._patch_available = True
                     self._patch_url = p_url
+                    self._patch_sha256 = p_sha256
                     self._patch_version = patch_ver
                     self._patch_status = f"Hotfix available: {patch_ver}"
                     self._patch_changelog = p_changelog if p_changelog else ""
@@ -703,7 +706,7 @@ class ControlCenterBackend(QObject):
     @pyqtSlot()
     def download_patch(self):
         url = self._patch_url or "https://os.raytolfas.com"
-        if url.endswith(".deb"):
+        if url.endswith((".tar.zst", ".tar.gz", ".tar.xz", ".deb")):
             if self._patch_checking:
                 return
             self._patch_checking = True
@@ -715,27 +718,41 @@ class ControlCenterBackend(QObject):
 
     def _perform_patch_install(self, url):
         try:
-            target_deb = "/tmp/raytolfas_patch.deb"
-            urllib.request.urlretrieve(url, target_deb)
-            os.chmod(target_deb, 0o644)
+            is_tar = url.endswith((".tar.zst", ".tar.gz", ".tar.xz"))
+            ext = ".tar.zst" if url.endswith(".tar.zst") else (".tar.xz" if url.endswith(".tar.xz") else (".tar.gz" if url.endswith(".tar.gz") else ".deb"))
+            target_file = f"/tmp/raytolfas_patch{ext}"
+            urllib.request.urlretrieve(url, target_file)
+            os.chmod(target_file, 0o644)
+
+            if self._patch_sha256:
+                h = hashlib.sha256()
+                with open(target_file, "rb") as f:
+                    for chunk in iter(lambda: f.read(1048576), b""):
+                        h.update(chunk)
+                if h.hexdigest().lower() != self._patch_sha256.strip().lower():
+                    self._patch_status = "Checksum mismatch!"
+                    self._patch_checking = False
+                    self.stateChanged.emit()
+                    return
+
             self._patch_status = "Creating pre-patch snapshot..."
             self.stateChanged.emit()
             subprocess.run(["pkexec", "btrfs-auto-snapshot", "create", "pre-patch"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self._patch_status = "Installing patch..."
             self.stateChanged.emit()
-            proc = subprocess.run(
-                ["pkexec", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "--allow-downgrades", target_deb],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True
-            )
-            if proc.returncode != 0:
+
+            if is_tar:
+                tar_flag = "--zstd " if ext == ".tar.zst" else ""
+                cmd = f"tar {tar_flag}-xpf '{target_file}' -C / && ([ -x /usr/local/share/raytolfas/patch-apply.sh ] && /usr/local/share/raytolfas/patch-apply.sh || true)"
+                proc = subprocess.run(["pkexec", "bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            else:
                 proc = subprocess.run(
-                    ["pkexec", "bash", "-c", f"dpkg -i --force-overwrite {target_deb} && DEBIAN_FRONTEND=noninteractive apt-get install -f -y"],
+                    ["pkexec", "dpkg", "-i", "--force-overwrite", target_file],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True
                 )
+
             if proc.returncode == 0:
                 self._os_version = self._get_os_version()
                 self._snapshot_status = self._get_snapshot_status()
