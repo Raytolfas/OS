@@ -810,14 +810,16 @@ ApplicationWindow {
 
                         Column {
                             id: gpuCol
-                            anchors.fill: parent
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
                             anchors.margins: 14
                             spacing: 10
 
-                            InfoRow { label: "Graphics"; val: backend.gpu_name }
-                            InfoRow { label: "Driver"; val: backend.gpu_driver }
-                            InfoRow { label: "Vulkan"; val: backend.vulkan_status }
-                            InfoRow { label: "VA-API"; val: backend.vaapi_status }
+                            InfoRow { label: "Graphics"; value: backend.gpu_name }
+                            InfoRow { label: "Driver"; value: backend.gpu_driver }
+                            InfoRow { label: "Vulkan"; value: backend.vulkan_status }
+                            InfoRow { label: "VA-API"; value: backend.vaapi_status }
                         }
                     }
 

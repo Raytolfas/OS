@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
-PKG_ROOT="/tmp/raytolfas-patch-pkg"
+PKG_ROOT="/var/lib/raytolfas/patch-pkg"
 OUTPUT_DIR="${REPO_ROOT}/build/patches"
 
 mkdir -p "${OUTPUT_DIR}"
