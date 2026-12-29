@@ -5,8 +5,8 @@ from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot, pyqtProperty, QUrl
 from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
-CURRENT_VERSION = "v26.12.0"
-CURRENT_PATCH_VERSION = "v26.12.1"
+CURRENT_VERSION = "v26.12.2"
+CURRENT_PATCH_VERSION = "v26.12.2"
 UPDATE_ENDPOINT = "https://os.raytolfas.cc/update"
 
 def _parse_ver(v):
@@ -935,21 +935,48 @@ class ControlCenterBackend(QObject):
         if self._driver_busy:
             return
         self._driver_busy = True
-        self._driver_status = "Installing NVIDIA driver..."
+        self._driver_status = "Checking kernel headers..."
         self.stateChanged.emit()
         def _bg():
             try:
                 proc = subprocess.run(
-                    ["pkexec", "bash", "-c", "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ubuntu-drivers-common && ubuntu-drivers install"],
+                    ["pkexec", "/usr/bin/raytolfas-gpu-drivers", "install"],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True
                 )
+                out = proc.stdout.strip() if proc.stdout else ""
+                last = out.splitlines()[-1] if out else ""
                 if proc.returncode == 0:
-                    self._driver_status = "Installed. Reboot required."
+                    self._driver_status = last or "Installed. Reboot required."
                     self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = self._get_gpu_info()
                 else:
-                    self._driver_status = f"Failed ({proc.returncode})"
+                    self._driver_status = last or f"Blocked ({proc.returncode})"
+            except Exception as e:
+                self._driver_status = f"Error: {e}"
+            self._driver_busy = False
+            self.stateChanged.emit()
+        threading.Thread(target=_bg, daemon=True).start()
+
+    @pyqtSlot()
+    def repair_gpu_drivers(self):
+        if self._driver_busy:
+            return
+        self._driver_busy = True
+        self._driver_status = "Repairing GPU and login config..."
+        self.stateChanged.emit()
+        def _bg():
+            try:
+                proc = subprocess.run(
+                    ["pkexec", "/usr/bin/raytolfas-gpu-drivers", "repair"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True
+                )
+                out = proc.stdout.strip() if proc.stdout else ""
+                last = out.splitlines()[-1] if out else ""
+                self._driver_status = last or ("Repaired. Reboot recommended." if proc.returncode == 0 else f"Failed ({proc.returncode})")
+                self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = self._get_gpu_info()
             except Exception as e:
                 self._driver_status = f"Error: {e}"
             self._driver_busy = False

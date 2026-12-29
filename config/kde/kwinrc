@@ -29,7 +29,7 @@ library=org.kde.kwin.aurorae
 theme=__aurorae__svg__Fluent-round-dark-normal
 
 [Wayland]
-AllowTearing=true
+AllowTearing=false
 
 [Xwayland]
 Scale=1

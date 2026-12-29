@@ -829,6 +829,13 @@ ApplicationWindow {
                         btnText: backend.driver_busy ? "..." : "Install"
                         onTriggered: backend.install_nvidia_driver()
                     }
+
+                    RowCard {
+                        title: "Repair GPU & Login"
+                        sub: "Reset broken driver blacklists, Wayland config and caches"
+                        btnText: backend.driver_busy ? "..." : "Repair"
+                        onTriggered: backend.repair_gpu_drivers()
+                    }
                 }
             }
         }

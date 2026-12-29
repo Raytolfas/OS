@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ACTION="${1:-status}"
+KVER="$(uname -r)"
+HAS_HEADERS=0
+[ -d "/lib/modules/${KVER}/build" ] && HAS_HEADERS=1
+
+has_nvidia_module() {
+    find "/lib/modules/${KVER}" -type f \( -name 'nvidia.ko*' -o -name 'nvidia-drm.ko*' \) 2>/dev/null | grep -q .
+}
+
+repair_gpu() {
+    CHANGED=0
+    if ! has_nvidia_module; then
+        for f in /etc/modprobe.d/*nvidia*.conf /etc/modprobe.d/*nouveau*.conf /lib/modprobe.d/*nvidia*.conf /lib/modprobe.d/*nouveau*.conf /etc/X11/xorg.conf; do
+            if [ -e "$f" ]; then
+                rm -f "$f"
+                CHANGED=1
+            fi
+        done
+        if [ -f /etc/default/grub ] && grep -q 'nvidia-drm.modeset' /etc/default/grub; then
+            sed -i 's/nvidia-drm.modeset=[01]//g; s/nvidia_drm.modeset=[01]//g; s/  */ /g' /etc/default/grub
+            CHANGED=1
+            if command -v update-grub >/dev/null 2>&1 && [ -d /boot/grub ]; then
+                update-grub >/dev/null 2>&1 || true
+            fi
+        fi
+    fi
+
+    if [ -f /etc/X11/xorg.conf.d/20-nvidia.conf ] && ! has_nvidia_module; then
+        rm -f /etc/X11/xorg.conf.d/20-nvidia.conf
+        CHANGED=1
+    fi
+
+    rm -f /home/*/.cache/qtshadercache* /home/*/.cache/ksycoca* 2>/dev/null || true
+
+    mkdir -p /etc/sddm.conf.d
+    cat << 'SDDM_FIX' > /etc/sddm.conf.d/00-raytolfas.conf
+[Theme]
+Current=breeze
+CursorTheme=Bibata-Modern-Classic
+
+[General]
+Session=plasma
+SDDM_FIX
+
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file /etc/xdg/kwinrc --group Wayland --key AllowTearing false 2>/dev/null || true
+        for u in /etc/skel /home/*; do
+            if [ -d "$u/.config" ]; then
+                kwriteconfig6 --file "$u/.config/kwinrc" --group Wayland --key AllowTearing false 2>/dev/null || true
+                if [ "$u" != "/etc/skel" ] && [ -f "$u/.config/kwinrc" ]; then
+                    chown "$(stat -c '%u:%g' "$u")" "$u/.config/kwinrc" 2>/dev/null || true
+                fi
+            fi
+        done
+    fi
+
+    if [ "${CHANGED}" -eq 1 ] && command -v update-initramfs >/dev/null 2>&1; then
+        update-initramfs -u -k "${KVER}" >/dev/null 2>&1 || true
+    fi
+
+    echo "GPU and login configuration repaired."
+}
+
+case "${ACTION}" in
+    status)
+        if has_nvidia_module; then
+            echo "NVIDIA module present for ${KVER}"
+        elif [ "${HAS_HEADERS}" -eq 1 ]; then
+            echo "Headers available for ${KVER}"
+        else
+            echo "Open-source Mesa/kernel drivers active (${KVER})"
+        fi
+        ;;
+    install)
+        if [ "${HAS_HEADERS}" -eq 0 ]; then
+            echo "Blocked: no kernel headers for ${KVER}. Ubuntu NVIDIA DKMS breaks login on CachyOS kernel. Use built-in Mesa/Nouveau/AMDGPU/Intel drivers."
+            exit 2
+        fi
+        if command -v btrfs-auto-snapshot >/dev/null 2>&1; then
+            btrfs-auto-snapshot create pre-nvidia >/dev/null 2>&1 || true
+        fi
+        apt-get update
+        DEBIAN_FRONTEND=noninteractive apt-get install -y ubuntu-drivers-common
+        ubuntu-drivers install
+        echo "NVIDIA driver installed for ${KVER}. Reboot required."
+        ;;
+    repair)
+        repair_gpu
+        ;;
+    *)
+        echo "Usage: raytolfas-gpu-drivers {status|install|repair}"
+        exit 1
+        ;;
+esac

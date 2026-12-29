@@ -6,18 +6,18 @@ ROOTFS="/var/lib/raytolfas/plasma-rootfs"
 echo "[sync] Updating os-release and KDE Info Center branding..."
 cat << 'EOF' > "${ROOTFS}/etc/os-release"
 NAME="Raytolfas OS D1"
-PRETTY_NAME="Raytolfas OS D1 (v26.12.0)"
+PRETTY_NAME="Raytolfas OS D1 (v26.12.2)"
 ID=raytolfas
 ID_LIKE="ubuntu debian"
-VERSION="v26.12.0"
-VERSION_ID="26.12.0"
+VERSION="v26.12.2"
+VERSION_ID="26.12.2"
 HOME_URL="https://os.raytolfas.com"
 LOGO=raytolfas-logo
 EOF
 cp -f "${ROOTFS}/etc/os-release" "${ROOTFS}/usr/lib/os-release" 2>/dev/null || true
 
-echo 'Raytolfas OS D1 (v26.12.0) \n \l' > "${ROOTFS}/etc/issue"
-echo 'Raytolfas OS D1 (v26.12.0)' > "${ROOTFS}/etc/issue.net"
+echo 'Raytolfas OS D1 (v26.12.2) \n \l' > "${ROOTFS}/etc/issue"
+echo 'Raytolfas OS D1 (v26.12.2)' > "${ROOTFS}/etc/issue.net"
 
 mkdir -p "${ROOTFS}/etc/xdg"
 cat << 'EOF' > "${ROOTFS}/etc/xdg/kcm-about-distrorc"
@@ -32,8 +32,8 @@ sed -i "s/raytolfas-pc/d1-pc/g" "${ROOTFS}/etc/hosts" 2>/dev/null || true
 
 echo "[sync] Updating Calamares branding..."
 if [ -f "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc" ]; then
-    sed -i "s/v26.09.0/v26.12.0/g; s/v26.10.0/v26.12.0/g; s/v26.10.1/v26.12.0/g; s/v26.10.2/v26.12.0/g; s/v26.11.0/v26.12.0/g; s/v26.11.1/v26.12.0/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
-    sed -i "s/D1 Alpha/v26.12.0/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
+    sed -i "s/v26.09.0/v26.12.2/g; s/v26.10.0/v26.12.2/g; s/v26.10.1/v26.12.2/g; s/v26.10.2/v26.12.2/g; s/v26.11.0/v26.12.2/g; s/v26.11.1/v26.12.2/g; s/v26.12.0/v26.12.2/g; s/v26.12.1/v26.12.2/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
+    sed -i "s/D1 Alpha/v26.12.2/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
     sed -i "s/Raytolfas OS D1 Alpha/Raytolfas OS D1/g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
     sed -i "s|https://raytolfas.com|https://os.raytolfas.com|g; s|https://raytolfas.org|https://os.raytolfas.com|g; s|https://os.raytolfas.cc|https://os.raytolfas.com|g" "${ROOTFS}/etc/calamares/branding/raytolfas/branding.desc"
     cat << 'SHOWQML' > "${ROOTFS}/etc/calamares/branding/raytolfas/show.qml"
@@ -109,7 +109,8 @@ After=pipewire.service pipewire-pulse.service wireplumber.service
 Wants=pipewire-pulse.service wireplumber.service
 
 [Service]
-Type=oneshot
+Type=simple
+TimeoutStartSec=20
 ExecStart=/usr/local/bin/raytolfas-login-sound
 
 [Install]
@@ -1196,7 +1197,7 @@ if [ -f "$WAYDROID_NET" ]; then
 fi
 
 echo "[sync] Syncing tools, snapshot managers, and desktop entries..."
-for tool in raytolfas-control-center raytolfas-proton raytolfas-proton-update raytolfas-android raytolfas-apk-install raytolfas-waydroid-setup raytolfas-waydroid-net-fix prime-run raytolfas-mobile-test raytolfas-rqb-runner raytolfas-upgrade-iso raytolfas-postinstall-cleanup raytolfas-hyprland-install btrfs-auto-snapshot limine-snapper-ext ananicy-cpp raytolfas-turbo raytolfas-dev raytolfas-bench raytolfas-appimage raytolfas-desktop-mode raytolfas-console-mode raytolfas-spotlight raytolfas-clean raytolfas-ri-growpart starship; do
+for tool in raytolfas-control-center raytolfas-proton raytolfas-proton-update raytolfas-android raytolfas-apk-install raytolfas-waydroid-setup raytolfas-waydroid-net-fix prime-run raytolfas-mobile-test raytolfas-rqb-runner raytolfas-upgrade-iso raytolfas-postinstall-cleanup raytolfas-hyprland-install raytolfas-gpu-drivers btrfs-auto-snapshot limine-snapper-ext ananicy-cpp raytolfas-turbo raytolfas-dev raytolfas-bench raytolfas-appimage raytolfas-desktop-mode raytolfas-console-mode raytolfas-spotlight raytolfas-clean raytolfas-ri-growpart starship; do
     if [ -f "scripts/tools/${tool}" ]; then
         cp -f "scripts/tools/${tool}" "${ROOTFS}/usr/local/bin/${tool}"
         cp -f "scripts/tools/${tool}" "${ROOTFS}/usr/bin/${tool}"

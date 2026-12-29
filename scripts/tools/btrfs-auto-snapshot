@@ -63,6 +63,36 @@ case "${ACTION}" in
             echo "No snapshot found to restore"
             exit 1
         fi
+
+        SUBVOL_OPT=""
+        if grep -q 'rootflags=.*subvol=' /proc/cmdline 2>/dev/null; then
+            SUBVOL_OPT="$(grep -oE 'subvol=[^ ,]+' /proc/cmdline | head -n 1 | cut -d= -f2 || true)"
+            SUBVOL_OPT="${SUBVOL_OPT#/}"
+        fi
+
+        if [ -n "${SUBVOL_OPT}" ]; then
+            ROOT_DEV="$(findmnt -n -o SOURCE / | sed 's/\[.*\]$//')"
+            TMP_MNT="$(mktemp -d)"
+            mount -o subvolid=5 "${ROOT_DEV}" "${TMP_MNT}"
+            BACKUP_NAME="${SUBVOL_OPT}.broken-$(date +%Y%m%d-%H%M%S)"
+            if [ -d "${TMP_MNT}/${SUBVOL_OPT}" ] && [ -d "${TMP_MNT}/${SUBVOL_OPT}/.snapshots/${TARGET_SNAP}" ]; then
+                mv "${TMP_MNT}/${SUBVOL_OPT}" "${TMP_MNT}/${BACKUP_NAME}"
+                btrfs subvolume snapshot "${TMP_MNT}/${BACKUP_NAME}/.snapshots/${TARGET_SNAP}" "${TMP_MNT}/${SUBVOL_OPT}" >/dev/null
+                if [ ! -d "${TMP_MNT}/${SUBVOL_OPT}/.snapshots" ]; then
+                    mkdir -p "${TMP_MNT}/${SUBVOL_OPT}/.snapshots"
+                fi
+                umount "${TMP_MNT}"
+                rmdir "${TMP_MNT}"
+                if command -v update-grub >/dev/null 2>&1 && [ -d /boot/grub ]; then
+                    update-grub >/dev/null 2>&1 || true
+                fi
+                echo "Restored ${TARGET_SNAP} into subvolume ${SUBVOL_OPT}. Reboot to complete rollback."
+                exit 0
+            fi
+            umount "${TMP_MNT}" 2>/dev/null || true
+            rmdir "${TMP_MNT}" 2>/dev/null || true
+        fi
+
         SNAP_ID="$(btrfs subvolume list / | awk -v p=".snapshots/${TARGET_SNAP}" '$NF == p {print $2}' | head -n 1 || true)"
         if [ -n "${SNAP_ID}" ]; then
             btrfs subvolume set-default "${SNAP_ID}" /

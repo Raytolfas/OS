@@ -42,18 +42,19 @@ mkdir -p "${PKG_ROOT}/etc/firefox"
 mkdir -p "${PKG_ROOT}/etc/skel/.config/vkBasalt"
 
 cat << 'EOF' > "${PKG_ROOT}/DEBIAN/control"
-Package: raytolfas-patch-v26.12.1
-Version: 26.12.1-1
+Package: raytolfas-patch-v26.12.2
+Version: 26.12.2-1
 Section: misc
 Priority: optional
 Architecture: amd64
 Maintainer: Raytolfas <mixit@raytolfas.com>
-Replaces: raytolfas-patch-v26.12.0, raytolfas-patch-v26.11.1, raytolfas-patch-v26.11.0, raytolfas-patch-v26.10.2, raytolfas-patch-v26.10.1, raytolfas-patch-v26.10.0, raytolfas-patch
-Conflicts: raytolfas-patch-v26.12.0, raytolfas-patch-v26.11.1, raytolfas-patch-v26.11.0, raytolfas-patch-v26.10.2, raytolfas-patch-v26.10.1, raytolfas-patch-v26.10.0, raytolfas-patch
+Replaces: raytolfas-patch-v26.12.1, raytolfas-patch-v26.12.0, raytolfas-patch-v26.11.1, raytolfas-patch-v26.11.0, raytolfas-patch-v26.10.2, raytolfas-patch-v26.10.1, raytolfas-patch-v26.10.0, raytolfas-patch
+Conflicts: raytolfas-patch-v26.12.1, raytolfas-patch-v26.12.0, raytolfas-patch-v26.11.1, raytolfas-patch-v26.11.0, raytolfas-patch-v26.10.2, raytolfas-patch-v26.10.1, raytolfas-patch-v26.10.0, raytolfas-patch
 Provides: raytolfas-patch
 Recommends: kde-spectacle, vokoscreen-ng, gstreamer1.0-vaapi, mangohud, gamemode, power-profiles-daemon, nano, python3-evdev, libinput-tools, vkbasalt, goverlay, zram-tools, btrfs-progs, virtualbox-guest-utils, virtualbox-guest-x11, spice-vdagent
-Description: Raytolfas OS D1 v26.12.1 Hotfix Patch
- Fixes Control Center QML launch failure in Drivers & GPU tab and updates patch level.
+Description: Raytolfas OS D1 v26.12.2 Login, GPU Driver & Btrfs Rollback Fix
+ Fixes Wayland/SDDM login hang after NVIDIA install, adds CachyOS kernel header guard,
+ fixes Btrfs rollback for GRUB subvol=@, and adds Repair GPU & Login in Control Center.
 EOF
 
 cat << 'EOF' > "${PKG_ROOT}/DEBIAN/postinst"
@@ -61,18 +62,18 @@ cat << 'EOF' > "${PKG_ROOT}/DEBIAN/postinst"
 
 cat << 'OSREL' > /etc/os-release
 NAME="Raytolfas OS"
-PRETTY_NAME="Raytolfas OS D1 (v26.12.1)"
+PRETTY_NAME="Raytolfas OS D1 (v26.12.2)"
 ID=raytolfas
 ID_LIKE="ubuntu debian"
-VERSION="v26.12.1"
-VERSION_ID="26.12.1"
+VERSION="v26.12.2"
+VERSION_ID="26.12.2"
 VERSION_CODENAME="noble"
 HOME_URL="https://os.raytolfas.com"
 LOGO=raytolfas-logo
 OSREL
 cp -f /etc/os-release /usr/lib/os-release 2>/dev/null || true
-echo 'Raytolfas OS D1 (v26.12.1) \n \l' > /etc/issue
-echo 'Raytolfas OS D1 (v26.12.1)' > /etc/issue.net
+echo 'Raytolfas OS D1 (v26.12.2) \n \l' > /etc/issue
+echo 'Raytolfas OS D1 (v26.12.2)' > /etc/issue.net
 
 mkdir -p /etc/xdg
 cat << 'ABOUTDISTRO' > /etc/xdg/kcm-about-distrorc
@@ -151,7 +152,7 @@ kw --file /etc/xdg/kwinrc --group "Compositing" --key "WindowsBlockCompositing" 
 kw --file /etc/xdg/kwinrc --group "org.kde.kdecoration2" --key "library" "org.kde.kwin.aurorae"
 kw --file /etc/xdg/kwinrc --group "org.kde.kdecoration2" --key "theme" "__aurorae__svg__Fluent-round-dark-normal"
 kw --file /etc/xdg/kwinrc --group "org.kde.kdecoration2" --key "ButtonsOnRight" "IAX"
-kw --file /etc/xdg/kwinrc --group "Wayland" --key "AllowTearing" "true"
+kw --file /etc/xdg/kwinrc --group "Wayland" --key "AllowTearing" "false"
 kw --file /etc/xdg/kwinrc --group "Plugins" --key "magiclampEnabled" "true"
 kw --file /etc/xdg/kwinrc --group "Plugins" --key "scaleEnabled" "true"
 kw --file /etc/xdg/kwinrc --group "Plugins" --key "blurEnabled" "true"
@@ -173,7 +174,7 @@ for u in /etc/skel /home/*; do
             kw --file "$u/.config/kwinrc" --group "org.kde.kdecoration2" --key "library" "org.kde.kwin.aurorae"
             kw --file "$u/.config/kwinrc" --group "org.kde.kdecoration2" --key "theme" "__aurorae__svg__Fluent-round-dark-normal"
             kw --file "$u/.config/kwinrc" --group "org.kde.kdecoration2" --key "ButtonsOnRight" "IAX"
-            kw --file "$u/.config/kwinrc" --group "Wayland" --key "AllowTearing" "true"
+            kw --file "$u/.config/kwinrc" --group "Wayland" --key "AllowTearing" "false"
             kw --file "$u/.config/kwinrc" --group "Plugins" --key "magiclampEnabled" "true"
             kw --file "$u/.config/kwinrc" --group "Plugins" --key "scaleEnabled" "true"
             kw --file "$u/.config/kwinrc" --group "Plugins" --key "blurEnabled" "true"
@@ -894,7 +895,8 @@ After=pipewire.service pipewire-pulse.service wireplumber.service
 Wants=pipewire-pulse.service wireplumber.service
 
 [Service]
-Type=oneshot
+Type=simple
+TimeoutStartSec=20
 ExecStart=/usr/local/bin/raytolfas-login-sound
 
 [Install]
@@ -971,6 +973,9 @@ if [ -f /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/Lock
 fi
 fc-cache -f 2>/dev/null || true
 
+if [ -x /usr/local/bin/raytolfas-gpu-drivers ]; then
+    /usr/local/bin/raytolfas-gpu-drivers repair >/dev/null 2>&1 || true
+fi
 rm -f /etc/xdg/autostart/snap-userd-autostart.desktop 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 systemctl enable --now ananicy-cpp.service 2>/dev/null || true
@@ -1039,7 +1044,7 @@ Categories=System;Emulator;
 WINEDESK
 chmod 0644 "${PKG_ROOT}/usr/share/applications/raytolfas-wine.desktop"
 
-for tool in raytolfas-control-center raytolfas-proton raytolfas-proton-update raytolfas-android raytolfas-apk-install raytolfas-waydroid-setup raytolfas-waydroid-net-fix raytolfas-mobile-test prime-run raytolfas-rqb-runner raytolfas-upgrade-iso raytolfas-postinstall-cleanup btrfs-auto-snapshot limine-snapper-ext ananicy-cpp raytolfas-turbo raytolfas-dev raytolfas-bench raytolfas-appimage raytolfas-desktop-mode raytolfas-console-mode raytolfas-spotlight raytolfas-clean raytolfas-ri-growpart starship; do
+for tool in raytolfas-control-center raytolfas-proton raytolfas-proton-update raytolfas-android raytolfas-apk-install raytolfas-waydroid-setup raytolfas-waydroid-net-fix raytolfas-mobile-test prime-run raytolfas-rqb-runner raytolfas-upgrade-iso raytolfas-postinstall-cleanup raytolfas-hyprland-install raytolfas-gpu-drivers btrfs-auto-snapshot limine-snapper-ext ananicy-cpp raytolfas-turbo raytolfas-dev raytolfas-bench raytolfas-appimage raytolfas-desktop-mode raytolfas-console-mode raytolfas-spotlight raytolfas-clean raytolfas-ri-growpart starship; do
     if [ -f "${REPO_ROOT}/scripts/tools/${tool}" ]; then
         cp -f "${REPO_ROOT}/scripts/tools/${tool}" "${PKG_ROOT}/usr/local/bin/${tool}"
         cp -f "${REPO_ROOT}/scripts/tools/${tool}" "${PKG_ROOT}/usr/bin/${tool}"
@@ -1244,14 +1249,14 @@ done
 
 find "${PKG_ROOT}" -type d -exec chmod 0755 {} +
 
-dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${OUTPUT_DIR}/raytolfas-patch-v26.12.1_amd64.deb"
+dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${OUTPUT_DIR}/raytolfas-patch-v26.12.2_amd64.deb"
 
 mkdir -p "${PKG_ROOT}/usr/local/share/raytolfas"
 cp -f "${PKG_ROOT}/DEBIAN/postinst" "${PKG_ROOT}/usr/local/share/raytolfas/patch-apply.sh"
 chmod 0755 "${PKG_ROOT}/usr/local/share/raytolfas/patch-apply.sh"
-TAR_OUT="${OUTPUT_DIR}/raytolfas-patch-v26.12.1_amd64.tar.zst"
+TAR_OUT="${OUTPUT_DIR}/raytolfas-patch-v26.12.2_amd64.tar.zst"
 tar --exclude="./DEBIAN" --numeric-owner --owner=0 --group=0 -C "${PKG_ROOT}" -cf - . | zstd -f -19 -T0 -o "${TAR_OUT}"
 sha256sum "${TAR_OUT}" > "${TAR_OUT}.sha256"
 
-echo "[patch] Built successfully: ${OUTPUT_DIR}/raytolfas-patch-v26.12.1_amd64.deb"
+echo "[patch] Built successfully: ${OUTPUT_DIR}/raytolfas-patch-v26.12.2_amd64.deb"
 echo "[patch] Built OTA archive: ${TAR_OUT}"
