@@ -827,14 +827,8 @@ ApplicationWindow {
                         title: "NVIDIA Driver"
                         sub: backend.driver_status
                         btnText: backend.driver_busy ? "..." : "Install"
+                        visible: backend.gpu_name.toLowerCase().indexOf("nvidia") !== -1
                         onTriggered: backend.install_nvidia_driver()
-                    }
-
-                    RowCard {
-                        title: "Repair GPU & Login"
-                        sub: "Reset broken driver blacklists, Wayland config and caches"
-                        btnText: backend.driver_busy ? "..." : "Repair"
-                        onTriggered: backend.repair_gpu_drivers()
                     }
                 }
             }
@@ -1022,8 +1016,9 @@ ApplicationWindow {
     component InfoRow: Row {
         property string label: ""
         property string value: ""
+        width: parent.width
         spacing: 10
         Text { width: 110; text: label; color: "#94a3b8"; font.pixelSize: 12 }
-        Text { text: value; color: "#f1f5f9"; font.pixelSize: 12; font.bold: true }
+        Text { width: Math.max(0, parent.width - 120); text: value; color: "#f1f5f9"; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight }
     }
 }

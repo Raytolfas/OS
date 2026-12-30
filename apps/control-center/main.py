@@ -6,7 +6,7 @@ from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 
 CURRENT_VERSION = "v26.12.2"
-CURRENT_PATCH_VERSION = "v26.12.2"
+CURRENT_PATCH_VERSION = "v26.12.3"
 UPDATE_ENDPOINT = "https://os.raytolfas.cc/update"
 
 def _parse_ver(v):
@@ -17,6 +17,13 @@ def _is_newer(remote, current):
     if not remote:
         return False
     return _parse_ver(remote) > _parse_ver(current)
+
+def _same_series(remote, current):
+    rp = _parse_ver(remote)
+    cp = _parse_ver(current)
+    if len(rp) < 2 or len(cp) < 2:
+        return False
+    return rp[:2] == cp[:2]
 
 class ControlCenterBackend(QObject):
     stateChanged = pyqtSignal()
@@ -89,6 +96,14 @@ class ControlCenterBackend(QObject):
         self._dev_status = self._get_dev_status()
         self._snapshots_list = self._get_snapshots_list()
         self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = self._get_gpu_info()
+        if "nvidia" not in self._gpu_name.lower():
+            self._driver_status = "Not required for this GPU"
+        else:
+            kver = platform.release()
+            if os.path.isdir(f"/lib/modules/{kver}/build"):
+                self._driver_status = "Ready to install"
+            else:
+                self._driver_status = f"Open-source Mesa/Nouveau active (no headers for {kver})"
         self.stateChanged.emit()
 
     def _get_gpu_info(self):
@@ -508,13 +523,17 @@ class ControlCenterBackend(QObject):
                 p_sha256 = data.get("patch_sha256", "")
                 p_changelog = data.get("patch_changelog", "")
 
-                if _is_newer(patch_ver, CURRENT_PATCH_VERSION):
+                if _is_newer(patch_ver, CURRENT_PATCH_VERSION) and _same_series(patch_ver, CURRENT_VERSION):
                     self._patch_available = True
                     self._patch_url = p_url
                     self._patch_sha256 = p_sha256
                     self._patch_version = patch_ver
                     self._patch_status = f"Hotfix available: {patch_ver}"
                     self._patch_changelog = p_changelog if p_changelog else ""
+                elif _is_newer(patch_ver, CURRENT_PATCH_VERSION) and not _same_series(patch_ver, CURRENT_VERSION):
+                    self._patch_available = False
+                    self._patch_changelog = ""
+                    self._patch_status = f"Patch {patch_ver} requires ISO upgrade"
                 else:
                     self._patch_available = False
                     self._patch_changelog = ""
@@ -705,6 +724,11 @@ class ControlCenterBackend(QObject):
 
     @pyqtSlot()
     def download_patch(self):
+        if not _same_series(self._patch_version, CURRENT_VERSION):
+            self._patch_available = False
+            self._patch_status = "Patch requires ISO upgrade"
+            self.stateChanged.emit()
+            return
         url = self._patch_url or "https://os.raytolfas.com"
         if url.endswith((".tar.zst", ".tar.gz", ".tar.xz", ".deb")):
             if self._patch_checking:
@@ -928,6 +952,14 @@ class ControlCenterBackend(QObject):
     @pyqtSlot()
     def refresh_gpu_info(self):
         self._gpu_name, self._gpu_driver, self._vulkan_status, self._vaapi_status = self._get_gpu_info()
+        if "nvidia" not in self._gpu_name.lower():
+            self._driver_status = "Not required for this GPU"
+        else:
+            kver = platform.release()
+            if os.path.isdir(f"/lib/modules/{kver}/build"):
+                self._driver_status = "Ready to install"
+            else:
+                self._driver_status = f"Open-source Mesa/Nouveau active (no headers for {kver})"
         self.stateChanged.emit()
 
     @pyqtSlot()
